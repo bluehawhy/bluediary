@@ -15,12 +15,12 @@ function dateLabel(key) {
 const stamp = () => {const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
 const timeLabel = t => (+t.slice(0,2)<12?'오전 ':'오후 ')+(+t.slice(0,2)%12||12)+t.slice(2);
 const colors = ['#e8882d','#347cf0','#9160e9','#1ca47c','#e85d87','#378eab','#68738e'];
-const marks = ['coffee','laptop','bulb','leaf','heart','book','hash'];
+const marks = [8,9,10,11,12,13,15];
 const moods = ['좋아요','행복해요','평온해요','그저 그래요','슬퍼요','화나요','피곤해요'];
 const faces = ['😊','😄','😌','😐','😢','😡','😴'];
 const weather = ['맑음','구름 조금','흐림','비','눈','바람'];
 const skies = ['☀️','🌤️','☁️','🌧️','❄️','🌬️'];
-const nav = {day:['book','오늘의 기록'],all:['layers','전체 기록'],saved:['bookmark','북마크'],todos:['task','할 일'],review:['calendar','돌아보기']};
+const nav = {day:[1,'다이어리'],all:[4,'전체 기록'],saved:[5,'북마크'],todos:[6,'할 일'],review:[7,'돌아보기']};
 const modal=$('#modal'), pop=$('#popover');
 let day=today(), month=day.slice(0,7), view='day', channel='life', reverse=false;
 let data, database, revision=0, draft='', photo='', query='', period='week', timer, busy=false;
@@ -95,21 +95,24 @@ function button(action,symbol,title,id='',cls='',size=19){
   return `<button class="ib ${cls}" title="${esc(title)}" aria-label="${esc(title)}" data-action="${action}" data-id="${esc(id)}">${icon(symbol,size,cls==='marked')}</button>`;
 }
 function channelIcon(c){
-  return `<span class="marker" style="--tone:${colors[c.color]}">${icon(marks[c.mark],21)}</span>`;
+  return `<span class="marker" style="--tone:${colors[c.color]}">${sticker(marks[c.mark])}</span>`;
 }
 function sidebar(){
-  $('#sidebar').innerHTML=`<button class="brand" data-action="today"><img src="diary.svg" alt="">블루다이어리</button>
+  $('#sidebar').innerHTML=`<button class="brand" data-action="today">${sticker(0)}블루다이어리</button>
     <button class="searchbox" data-action="search">${icon('search',18)}기록 검색<kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button>
-    <nav>${Object.entries(nav).map(([key,[sym,name]])=>`<button data-action="nav" data-id="${key}" class="${view===key?'active':''}">${icon(sym)}${name}${key==='todos'&&pending()?'<small>'+pending()+'</small>':''}</button>`).join('')}</nav>
+    <nav>${Object.entries(nav).map(([key,[sym,name]])=>`<button data-action="nav" data-id="${key}" class="${view===key||(key==='day'&&planning())?'active':''}">${sticker(sym)}${name}${key==='todos'&&pending()?'<small>'+pending()+'</small>':''}</button>`).join('')}</nav>
     <div class="channels"><div class="heading">채널${button('new-channel','plus','채널 추가')}</div>
-    <nav>${data.channels.map(c=>`<button data-action="nav" data-id="${c.id}" class="${view===c.id?'active':''}"><span style="color:${colors[c.color]}">${icon('hash',19)}</span>${esc(c.name)}</button>`).join('')}</nav></div>
-    <button class="profile" data-action="settings"><span class="avatar">🐻</span><span>${esc(data.name)}</span>${icon('settings')}</button>`;
+    <nav>${data.channels.map(c=>`<button data-action="nav" data-id="${c.id}" class="${view===c.id?'active':''}">${channelIcon(c)}${esc(c.name)}</button>`).join('')}</nav></div>
+    <button class="profile" data-action="settings"><span class="avatar">${sticker(14)}</span><span>${esc(data.name)}</span>${icon('settings')}</button>`;
 }
 function topbar(){
-  let title=view==='day'&&day!==today()?'날짜별 기록':nav[view]?.[1]||channelBy(view)?.name||'검색 결과';
-  const unit=view==='review'?({month:'달',week:'주',day:'날'})[period]:'날';
+  const diary=diaryViews[view];
+  const title=diary?'다이어리':nav[view]?.[1]||channelBy(view)?.name||'검색 결과';
+  const unit=view==='review'?diaryViews[period].unit:diary?.unit||'날';
+  $('#top').classList.toggle('diary-bar',!!diary);
   $('#top').innerHTML=`${button('menu','leftpanel','메뉴 열기/닫기')}<i></i><h1>${channelBy(view)?'# ':''}${esc(title)}</h1>
-    <div class="row daynav">${button('prev','prev','이전 '+unit)}<button data-action="today">오늘</button>${button('next','next','다음 '+unit)}</div>
+    ${diary?diaryTabs():''}
+    <div class="row daynav">${button('prev','prev','이전 '+unit)}<button data-action="current">${diary?.now||'오늘'}</button>${button('next','next','다음 '+unit)}</div>
     <i></i>${button('panel','rightpanel','달력과 할 일 열기/닫기','','desktop')}${button('calendar','calendar','달력 열기','','mobile')}`;
 }
 function banner(){
@@ -140,6 +143,7 @@ function taskRows(tasks){
     ${button('edit-task','more','할 일 편집',t.id,'',16)}</div>`).join('')||'<p class="quiet">아직 할 일이 없어요.</p>';
 }
 function panel(){
+  if(view==='month'){$('#panel').innerHTML=monthPanel();return;}
   const tasks=data.tasks.filter(t=>t.day===day);
   const tags=new Map();
   for(const e of data.entries)for(const tag of tagsOf(e.text))tags.set(tag,(tags.get(tag)||0)+1);
@@ -169,14 +173,7 @@ function matches(e) {
   }
 }
 function review(){
-  const d=fromKey(day);
-  let start=day,end=day;
-  if(period==='week'){
-    start=move(day,-((d.getDay()+6)%7));end=move(start,6);
-  }else if(period==='month'){
-    start=day.slice(0,7)+'-01';
-    end=dateKey(new Date(d.getFullYear(),d.getMonth()+1,0,12));
-  }
+  const {start,end}=bounds(day,period);
   const inPeriod=x=>x.day>=start&&x.day<=end;
   const list=data.entries.filter(inPeriod).sort((a,b)=>b.day.localeCompare(a.day));
   const tasks=data.tasks.filter(inPeriod);
@@ -202,16 +199,13 @@ function review(){
     ${done.length?'<h2>완료한 일</h2>'+taskRows(done):''}`;
 }
 function shiftPeriod(direction){
-  if(view!=='review')return go(move(day,direction));
-  if(period==='month'){
-    const d=fromKey(day);
-    d.setDate(1);d.setMonth(d.getMonth()+direction);day=dateKey(d);
-  }else day=move(day,direction*(period==='week'?7:1));
-  navigate('review',day);
+  const mode=view==='review'?period:view;
+  navigate(diaryViews[view]||view==='review'?view:'day',offsetDay(day,mode,direction));
 }
 
 function stream(){
   const timeline=$('#stream');
+  if(planning()){timeline.innerHTML=planner();return;}
   if(view==='review'){timeline.innerHTML=review();return;}
   if(view==='todos'){
     const dates=[...new Set([day,...data.tasks.map(t=>t.day)])].sort().reverse();
@@ -235,7 +229,7 @@ function composer(){
   el.hidden=!['day','all'].includes(view)&&!channelBy(view);
   if(el.hidden)return;
   el.innerHTML=`<div class="compose">
-    <div class="typing"><button data-action="channel" class="channelpick" style="--tone:${colors[c.color]}">${icon('hash',15)}${esc(c.name)}${icon('down',14)}</button>
+    <div class="typing"><button data-action="channel" class="channelpick" style="--tone:${colors[c.color]}">${channelIcon(c)}${esc(c.name)}${icon('down',14)}</button>
     <textarea id="write" rows="1" maxlength="12000" aria-label="기록 내용" placeholder="${day===today()?'오늘':dateLabel(day).split(' ').slice(0,2).join(' ')}의 순간을 기록해 보세요..."></textarea></div>
     ${photo?`<div class="preview"><img src="${photo}" alt="첨부 미리보기">${button('remove-photo','close','사진 빼기')}</div>`:''}
     <div class="tools">${button('photo','image','사진 첨부')}${button('emoji','smile','이모지')}${button('hashtag','hash','태그 입력')}${button('add-task','task','할 일 추가')}
@@ -254,7 +248,7 @@ function navigate(target,key=day){
   $('#app').classList.remove('opened');
   view=target;day=key;month=key.slice(0,7);reverse=target!=='day';
   if(channelBy(target))channel=target;
-  render();$('#scroll').scrollTop=0;
+  render();$('#scroll').scrollTop=0;$('#panel').scrollTop=0;
 }
 function go(key){navigate('day',key);}
 function post(){
@@ -373,6 +367,8 @@ function validate(d){
   const index=(x,arr)=>Number.isInteger(x)&&x>=0&&x<arr.length;
   return d.version===1&&str(d.name)&&unique(d.channels)&&d.channels.some(c=>c.id==='life')&&
     d.channels.every(c=>str(c.name)&&index(c.color,colors)&&index(c.mark,marks))&&
+    (d.notes===undefined||(d.notes&&typeof d.notes==='object'&&!Array.isArray(d.notes)&&
+      Object.entries(d.notes).every(([key,text])=>/^(week|month):/.test(key)&&date(key.split(':').slice(1).join(':'))&&str(text))))&&
     unique(d.entries)&&d.entries.every(e=>note(e)&&d.channels.some(c=>c.id===e.ch)&&image(e.photo)&&Array.isArray(e.replies)&&e.replies.every(note))&&
     unique(d.tasks)&&d.tasks.every(t=>str(t.text)&&date(t.day)&&typeof t.done==='boolean')&&
     d.info&&typeof d.info==='object'&&!Array.isArray(d.info)&&Object.entries(d.info).every(([key,v])=>date(key)&&[undefined,...weather.keys()].includes(v.weather)&&[undefined,...moods.keys()].includes(v.mood));
@@ -403,7 +399,7 @@ function insert(value){
 }
 function openCalendar(){
   month=day.slice(0,7);
-  show('날짜 선택','<div id="datepick">'+calendar()+'</div><button data-action="today" class="primary submit">오늘</button>');
+  show('날짜 선택','<div id="datepick">'+calendar()+'</div><button data-action="current" class="primary submit">오늘</button>');
 }
 function dispatch(action,id,anchor){
   const e=entryBy(id),t=data.tasks.find(x=>x.id===id);
@@ -420,7 +416,12 @@ function dispatch(action,id,anchor){
       if($('#datepick'))$('#datepick').innerHTML=calendar();
       panel();return;
     }
-    case 'day':return view==='review'?navigate('review',id):go(id);
+    case 'diary':return navigate(id);
+    case 'note':return periodNote();
+    case 'new-on-date':return pickWritingDate();
+    case 'open-date':return openDate(id);
+    case 'current':return planning()?navigate(view,today()):go(today());
+    case 'day':return view==='review'||planning()?navigate(view,id):go(id);
     case 'period':period=id;topbar();return stream();
     case 'today':return go(today());
     case 'prev':case 'next':return shiftPeriod(action==='next'?1:-1);
