@@ -21,7 +21,7 @@ Diary exampleDiary(DateTime day) {
     sample.entries.add({
       'id':'demo_${item.$1}_${item.$2}', 'day':day.plus(-item.$1).key,
       'ch':item.$2, 'time':item.$3, 'text':item.$4, 'replies':<Json>[],
-      'saved':item.$3=='07:30'||item.$1==1,
+      'saved':item.$1==1,
       if (item.$3=='07:30') 'photo':'morning.webp',
     });
   }
@@ -41,13 +41,13 @@ const _steps=<_Step>[
   (screen:'day',target:'bookmark',title:'다시 읽고 싶은 글',hint:'방금 쓴 글의 책갈피를 눌러 보세요. 북마크에 모아 두면 언제든 다시 찾을 수 있어요.'),
   (screen:'day',target:'week',title:'한 주를 한눈에',hint:'책갈피가 파랗게 바뀌었어요. 이제 주간을 눌러 요일별 기록과 할 일을 확인해 보세요.'),
   (screen:'week',target:'month',title:'한 달의 사진과 기분',hint:'월간을 눌러 보세요. 기록한 날마다 사진이나 채널 아이콘이 달력에 표시돼요.'),
-  (screen:'month',target:'date',title:'달력에서 하루 열기',hint:'강조된 날짜를 눌러 오늘의 기록으로 돌아가 보세요.'),
-  (screen:'day',target:'saved',title:'저장한 글 찾기',hint:'북마크를 눌러 아까 책갈피를 꽂은 글을 찾아보세요.'),
+  (screen:'month',target:'date',title:'달력에서 하루 열기',hint:'오늘 날짜를 눌러 일기로 돌아가 보세요.'),
+  (screen:'day',target:'saved',title:'저장한 글 찾기',hint:'북마크를 눌러 방금 저장한 글을 찾아보세요.'),
   (screen:'saved',target:'todos',title:'오늘 할 일 확인하기',hint:'할 일을 눌러 목록을 열어 보세요. 메뉴 옆 숫자는 아직 마치지 않은 일의 개수예요.'),
   (screen:'todos',target:'check',title:'끝낸 일에 체크하기',hint:'‘주간 계획 정리하기’ 앞의 네모를 누르면 남은 할 일이 하나 줄어요.'),
   (screen:'todos',target:'review',title:'이번 주 돌아보기',hint:'돌아보기를 눌러 기분과 완료한 일, 채널별로 모은 기록을 확인해 보세요.'),
   (screen:'review',target:'settings',title:'내 다이어리 설정하기',hint:'톱니바퀴를 눌러 이메일 동기화, 한 주의 시작 요일과 날씨 위치 설정을 살펴보세요.'),
-  (screen:'review',target:'done',title:'연습을 마쳤어요',hint:'이름을 지으면 예시가 없는 빈 다이어리가 열려요.'),
+  (screen:'review',target:'done',title:'연습을 마쳤어요',hint:'이름을 정하면 빈 다이어리가 열려요.'),
 ];
 
 
@@ -138,8 +138,13 @@ extension Tour on _HomeState {
     final target=targetId;
     final done=target=='done';
     final replay=widget.onCreate==null;
+    final menuTitle=switch(view){
+      'saved'=>'북마크에 글이 모였어요',
+      'todos'=>'할 일을 하나 마쳤어요',
+      _=>'메뉴 열기',
+    };
     final message=openMenuStep?'왼쪽 위 메뉴를 눌러 ${nav[currentStep.target]!.$2} 항목을 찾아보세요.'
-      :done&&replay?'연습한 내용은 사라지고 원래 다이어리로 돌아가요.':currentStep.hint;
+      :done&&replay?'원래 다이어리에는 연습한 내용이 남지 않아요.':currentStep.hint;
     return Material(child:Stack(key:tourStage,fit:StackFit.expand,children:[
       ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:page))),
       if(needsDrawer&&tourMenu)...[
@@ -149,7 +154,7 @@ extension Tour on _HomeState {
       ],
       _Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
         index:tourIndex,done:done,replay:replay,busy:writing,
-        title:openMenuStep?'메뉴 열기':currentStep.title,message:message,
+        menu:openMenuStep,title:openMenuStep?menuTitle:currentStep.title,message:message,
         onTap:activateTarget,onBack:previousStep,onFinish:finishTour,
         onExit:()=>Navigator.of(context).pop())
     ]));
@@ -176,12 +181,12 @@ class _Spotlight extends StatefulWidget {
   final GlobalKey stage,anchor;
   final int index;
   final String title,message;
-  final bool replay,done,busy;
+  final bool replay,done,busy,menu;
   final VoidCallback onTap,onBack,onFinish,onExit;
 
   const _Spotlight({super.key,required this.stage,required this.anchor,required this.index,
     required this.title,required this.message,required this.replay,required this.done,
-    required this.busy,required this.onTap,required this.onBack,required this.onFinish,required this.onExit});
+    required this.busy,required this.menu,required this.onTap,required this.onBack,required this.onFinish,required this.onExit});
   @override
   State<_Spotlight> createState()=>_SpotlightState();
 }
@@ -234,7 +239,7 @@ class _SpotlightState extends State<_Spotlight> {
             type:MaterialType.transparency,child:InkWell(autofocus:true,
               borderRadius:BorderRadius.circular(13),onTap:widget.onTap)))),
         if(rect!=null||widget.done||attempts>=3)
-          CustomSingleChildLayout(delegate:_HintPosition(rect,padding),child:card(rect==null))
+          CustomSingleChildLayout(delegate:_HintPosition(rect,padding,widget.menu),child:card(rect==null))
       ]);
     });
   }
@@ -270,7 +275,7 @@ class _SpotlightState extends State<_Spotlight> {
             else if(!widget.replay)TextButton(style:secondary,onPressed:widget.onExit,child:Text(exitLabel))
             else Text('강조된 곳을 눌러 주세요',style:font(12,blue)),
             if(missing&&!last)TextButton(onPressed:widget.onTap,child:const Text('계속하기'))
-            else if(!last&&!widget.replay)TextButton(onPressed:widget.onFinish,child:const Text('건너뛰기'))
+            else if(!last&&!widget.replay)TextButton(onPressed:widget.busy?null:widget.onFinish,child:const Text('건너뛰기'))
             else if(!last||!widget.replay)TextButton(style:secondary,onPressed:widget.busy?null:widget.onExit,child:Text(exitLabel))
           ])
         ])));
@@ -280,7 +285,8 @@ class _SpotlightState extends State<_Spotlight> {
 class _HintPosition extends SingleChildLayoutDelegate {
   final Rect? target;
   final EdgeInsets padding;
-  const _HintPosition(this.target,this.padding);
+  final bool menu;
+  const _HintPosition(this.target,this.padding,this.menu);
 
   Rect available(Size size){
     final bounds=padding.deflateRect(Offset.zero&size).deflate(12);
@@ -290,6 +296,8 @@ class _HintPosition extends SingleChildLayoutDelegate {
     final below=Rect.fromLTRB(bounds.left,r.bottom+16,bounds.right,bounds.bottom);
     final left=Rect.fromLTRB(bounds.left,bounds.top,r.left-16,bounds.bottom);
     final right=Rect.fromLTRB(r.right+16,bounds.top,bounds.right,bounds.bottom);
+    // Leave the first saved entry or checked task visible under the mobile toolbar.
+    if(menu&&below.height>=465)return Rect.fromLTRB(below.left,below.top+215,below.right,below.bottom);
     if(r.width>125&&right.width>=310)return right;
     if(below.height>=225)return below;
     if(above.height>=225)return above;
@@ -316,7 +324,7 @@ class _HintPosition extends SingleChildLayoutDelegate {
       y.clamp(area.top,max(area.top,area.bottom-childSize.height)).toDouble());
   }
   @override
-  bool shouldRelayout(_HintPosition old)=>target!=old.target||padding!=old.padding;
+  bool shouldRelayout(_HintPosition old)=>target!=old.target||padding!=old.padding||menu!=old.menu;
 }
 
 class _SpotlightPaint extends CustomPainter {
