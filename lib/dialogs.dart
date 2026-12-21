@@ -120,7 +120,7 @@ extension ActionsUI on _HomeState {
   Future<void> exportData()async{
     try{
       await FilePicker.platform.saveFile(fileName:'bluediary-${today().key}.json',
-        bytes:Uint8List.fromList(utf8.encode(db.encode())));
+        bytes:Uint8List.fromList(utf8.encode(db.backup())));
     }catch(_){toast('백업 파일을 저장하지 못했어요.');}
   }
   Future<void> importData()async{
@@ -128,8 +128,15 @@ extension ActionsUI on _HomeState {
       final picked=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['json'],withData:true);
       if(picked==null||!mounted)return;
       final restored=Diary.restore(utf8.decode(picked.files.single.bytes!));
-      if(!await confirm('백업 복원','현재 기록 전체를 백업의 일기 ${restored.entries.length}개와 할 일 ${restored.tasks.length}개로 교체할까요?'))return;
-      if(await change(()=>db=restored)){
+      restored.data.remove('_device');
+      restored.data['onboarded']=true;
+      final linked=db.email!=null;
+      if(!await confirm('백업 복원',linked?'현재 기록과 백업의 내용을 합칠까요? 같은 항목은 최근 수정본이 남아요.':
+        '현재 기록 전체를 백업의 일기 ${restored.entries.length}개와 할 일 ${restored.tasks.length}개로 교체할까요?'))return;
+      if(await change((){
+        if(linked){db.mergeBackup(restored);}else{db=restored;}
+      },localOnly:true)){
+        schedulePush();
         channel='life';
         sync(reset:true);
         go(prefs['home'],today());
@@ -161,7 +168,20 @@ extension ActionsUI on _HomeState {
         title:Row(children:[sticker(1,30),gap(9),Text('다이어리 설정',style:font(21)),const Spacer(),
           icon(Icons.close,'닫기',()=>Navigator.pop(ctx))]),
         scrollable:true,content:SizedBox(width:455,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          gap(5),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,decoration:const InputDecoration(labelText:'다이어리 이름')),
+          Container(decoration:box(tint,15,line),padding:const EdgeInsets.all(14),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Row(children:[Icon(db.token!=null?Icons.cloud_done_outlined:Icons.cloud_outlined,color:blue),
+                gap(8),Text('백업 및 동기화',style:font(16))]),
+              gap(9),if(db.email!=null)Text(db.email!,style:font(14,ink)),
+              Text(cloudLabel,style:font(13,muted)),gap(10),
+              Wrap(spacing:6,children:[
+                if(db.token==null)FilledButton.tonal(onPressed:()=>Navigator.pop(ctx,'link'),
+                  child:Text(db.email==null?'이메일 등록':'이메일 다시 인증'))
+                else ...[FilledButton.tonal(onPressed:()=>Navigator.pop(ctx,'sync'),child:const Text('지금 동기화')),
+                  TextButton(onPressed:()=>Navigator.pop(ctx,'logout'),child:const Text('연결 해제'))]
+              ])
+            ])),
+          gap(21),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,decoration:const InputDecoration(labelText:'다이어리 이름')),
           head('처음 열 화면'),options('home',views),head('한 주의 시작'),options('firstDay',{0:'일요일',1:'월요일'}),
           gap(12),const Divider(),head('날씨'),
           ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.location_on_outlined,color:blue),
@@ -172,15 +192,19 @@ extension ActionsUI on _HomeState {
           toggle('photos','주간·월간 사진 미리보기'),toggle('enter','PC에서 Enter로 기록하기'),
           toggle('panel','PC 오른쪽 정보 패널'),toggle('mini','정보 패널에 작은 달력 표시'),
           const Divider(),head('보관과 백업'),
-          Text('기록과 사진은 이 기기에만 저장돼요. 백업에는 일기와 사진이 그대로 들어 있어요.',style:font(13,muted)),
+          Text('JSON 백업에는 일기와 사진이 포함돼요. 개인 공간에 보관해 주세요.',style:font(13,muted)),
           gap(8),Wrap(spacing:8,children:[
             OutlinedButton(onPressed:exportData,child:const Text('JSON 백업')),
             OutlinedButton(onPressed:()=>Navigator.pop(ctx,'restore'),child:const Text('백업 복원')),
-            TextButton(onPressed:()=>Navigator.pop(ctx,'samples'),child:const Text('예시 지우기',style:TextStyle(color:Colors.redAccent)))
+            if(db.entries.any((e)=>e['example']==true)||db.tasks.any((t)=>t['example']==true))
+              TextButton(onPressed:()=>Navigator.pop(ctx,'samples'),child:const Text('예시 지우기',style:TextStyle(color:Colors.redAccent)))
           ])
         ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,'save'),child:const Text('설정 저장'))]);
     }));
+    if(action=='link'){await connectEmail();return;}
+    if(action=='sync'){await pull(manual:true);return;}
+    if(action=='logout'){await disconnect();return;}
     if(action=='restore'){await importData();return;}
     if(action=='samples'){await removeSamples();return;}
     if(action!='save')return;

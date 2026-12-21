@@ -8,11 +8,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'diary.dart';
+import 'cloud.dart';
 import 'weather.dart';
 
 part 'planner.dart';
 part 'timeline.dart';
 part 'dialogs.dart';
+part 'welcome.dart';
+part 'sync.dart';
 
 const ink=Color(0xff203552), muted=Color(0xff687d98), blue=Color(0xff2478ed),
   line=Color(0xffe5ecf5), tint=Color(0xfff6f9fd), active=Color(0xffe4f0ff);
@@ -62,7 +65,12 @@ class _HomeState extends State<Home> {
   final focus=FocusNode();
   late Diary db;
   late Forecast forecast;
-  Timer? timer;
+  Timer? timer,poll,debounce;
+  AppLifecycleListener? lifecycle;
+  DateTime? lastSeen;
+  bool welcome=false,fetching=false;
+  int edits=0;
+  String cloudMessage='';
   bool ready=false,failed=false,writing=false,collapsed=false,reverse=false;
   DateTime day=today();
   String view='day',channel='life',reviewMode='week',query='',attachment='';
@@ -79,15 +87,14 @@ class _HomeState extends State<Home> {
   @override
   void initState(){super.initState();load();}
   @override
-  void dispose(){timer?.cancel();draft.dispose();focus.dispose();super.dispose();}
+  void dispose(){timer?.cancel();poll?.cancel();debounce?.cancel();lifecycle?.dispose();draft.dispose();focus.dispose();super.dispose();}
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> load()async{
     try{
       db=await Diary.load();
       if(!mounted)return;
-      update((){ready=true;view=prefs['home'];});
-      sync(reset:true);
-      timer=Timer.periodic(const Duration(minutes:15),(_)=>sync(reset:true));
+      if(db.data['onboarded']!=true){update(()=>welcome=true);return;}
+      openDiary();
     }catch(_){update((){failed=true;});}
   }
   Future<void> sync({bool reset=false})async{
@@ -101,13 +108,16 @@ class _HomeState extends State<Home> {
     if(!mounted)return;
     ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(s)));
   }
-  Future<bool> change(VoidCallback edit)async{
+  Future<bool> change(VoidCallback edit,{bool localOnly=false})async{
     if(writing){toast('저장 중이에요. 잠시 후 다시 시도해 주세요.');return false;}
     writing=true;
     final before=db.encode();
     try{
       edit();
+      if(!localOnly)db.track(Diary.restore(before));
       await db.save();
+      edits++;
+      if(!localOnly)schedulePush();
       update((){});
       return true;
     }catch(e){
@@ -130,6 +140,7 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context){
+    if(welcome)return Welcome(create:createDiary);
     if(!ready)return Scaffold(body:Center(child:failed?Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('기록을 열지 못했어요. 저장 권한을 확인해 주세요.'),
       TextButton(onPressed:(){update(()=>failed=false);load();},child:const Text('다시 시도'))

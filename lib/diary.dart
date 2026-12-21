@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'storage_io.dart' if (dart.library.js_interop) 'storage_web.dart';
 
+part 'records.dart';
+
 typedef Json = Map<String, dynamic>;
 
 const views = {'day':'일간','week':'주간','month':'월간'};
@@ -63,10 +65,17 @@ class Diary {
 
   static Future<Diary> load() async {
     final raw = await readDiary();
-    if(raw!='null') return restore(raw);
-    final diary = seed();
-    await diary.save();
-    return diary;
+    if(raw=='null')return blank();
+    final d=restore(raw);
+    if(d.data['onboarded']!=true){
+      final sampleOnly=d.entries.every((e)=>e['example']==true) &&
+        d.tasks.every((t)=>t['example']==true) && d.channels.length==5 &&
+        d.notes.isEmpty && d.info.values.every((v)=>v['example']==true) &&
+        d.data['name']=='나의 다이어리' && d.entries.any((e)=>e['example']==true);
+      if(sampleOnly)return blank()..data['preferences']=d.prefs;
+      d.data['onboarded']=true;
+    }
+    return d;
   }
 
   static Diary restore(String raw) {
@@ -88,6 +97,10 @@ class Diary {
       for(final e in list) {check(RegExp(r'^[\w-]+$').hasMatch(e['id']) && ids.add(e['id']));}
     }
     d.channel('life');
+    if(json.containsKey('versions')){
+      final valid=RegExp(r'^(?:(?:entries|tasks|channels):[\w-]{1,160}|(?:mood|weather|notes:(?:week|month)):\d{4}-\d\d-\d\d|profile:name|preferences:settings)$');
+      d.versions.forEach((k,v)=>check(valid.hasMatch(k)&&v is int&&v>=0&&v<=8640000000000000));
+    }
     for(final c in d.channels) {
       check(c['name'] is String && index(c['color'],7) && index(c['mark'],7));
     }
@@ -110,29 +123,12 @@ class Diary {
     return d;
   }
 
-  static Diary seed(){
-    final day=today();
+  static Diary blank(){
     const ids=['life','work','ideas','move','thanks'];
     const names=['일상','업무','아이디어','운동','감사'];
-    const tasks=['아침 스트레칭','주간 계획 정리하기','책 30분 읽기','저녁 산책하기'];
-    const records=[
-      (0,0,'07:30','아침 햇살이 좋아서 창가에 앉아 커피 한 잔. ☕\n오늘은 조금 더 여유롭게 시작해 보기.'),
-      (0,2,'08:20','산책하면서 떠오른 생각! 매일 한 장씩 사진을 남기고 연말에 작은 포토북으로 만들어 보면 어떨까? 📷\n#포토북 #아이디어'),
-      (0,1,'09:05','이번 주에 집중할 일 세 가지를 정리했다. 가장 중요한 것부터 하나씩 끝내자.'),
-      (1,0,'17:35','늦은 오후, 동네 책방에서 여행 에세이를 한 권 골랐다. #독서'),
-      (2,3,'17:35','강변 따라 걷기 30분. #산책'),(4,4,'17:35','친구가 보내 준 따뜻한 문자 한 통.'),
-      (6,1,'17:35','발표 자료 초안을 마무리했다.'),(7,2,'17:35','다음 여행에는 필름 카메라를 챙기자. #여행'),
-      (9,3,'17:35','오랜만에 아침 스트레칭을 했다.'),(11,0,'17:35','저녁 하늘이 온통 분홍빛이었다. #산책'),
-      (12,4,'17:35','귤을 나눠 주신 옆집 어르신께 감사한 날.'),(15,0,'17:35','점심시간에 읽는 책이 의외로 잘 읽힌다. #독서'),
-      (17,2,'17:35','다음 휴가에는 바다가 보이는 작은 집에서 지내고 싶다. #여행'),(19,0,'17:35','올해 찍은 사진을 한 달씩 모아 봤다. #포토북')
-    ];
-    return Diary({'version':1,'name':'나의 다이어리',
+    return Diary({'version':1,'name':'나의 다이어리','onboarded':false,
       'channels':<Json>[for(int i=0;i<ids.length;i++){'id':ids[i],'name':names[i],'color':i,'mark':i}],
-      'tasks':<Json>[for(int i=0;i<tasks.length;i++){'id':uid(),'day':day.key,'text':tasks[i],'done':i==0,'example':true}],
-      'entries':<Json>[for(final r in records){'id':uid(),'day':day.plus(-r.$1).key,'ch':ids[r.$2],
-        'time':r.$3,'text':r.$4,'replies':<Json>[],'example':true,'saved':r.$3=='07:30'||r.$1==2,
-        if(r.$3=='07:30')'photo':'morning.webp'}],
-      'info':<String,dynamic>{day.key:<String,dynamic>{'mood':0,'example':true}}
+      'tasks':<Json>[],'entries':<Json>[],'info':<String,dynamic>{}
     });
   }
 }
