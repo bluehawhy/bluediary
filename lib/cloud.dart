@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'diary.dart';
+export 'mail_link_stub.dart' if (dart.library.js_interop) 'mail_link_web.dart';
 
 class CloudError implements Exception {
   final int status;
