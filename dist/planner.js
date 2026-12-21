@@ -80,7 +80,7 @@ function dayPreview(key,row){
   const hints=[dateLabel(key),mood,text,entries.length?'기록 '+entries.length+'개':'',tasks.length?'할 일 '+tasks.length+'개':''].filter(Boolean).join(' · ');
   return `<button data-action="open-date" data-id="${key}" class="planner-day dow${dow} ${key===today()?'is-today':''} ${key===day?'is-picked':''}" aria-label="${esc(hints)}">
       <span class="day-number"><b>${d.getDate()}</b>${weekly?'<span>'+weekdays[dow]+'요일</span>':''}</span>
-      <span class="day-status">${mood}${weekly?skies[info.weather]||'':''}</span>
+      <span class="day-status">${weatherSlot(key)}<span class="planner-mood">${mood}</span></span>
       ${picture?`<img class="day-photo" alt="" loading="lazy" src="${picture}">`:''}
       <span class="day-lines">
         ${text?`<span class="line-preview">${c?channelIcon(c):sticker(6)}<span>${esc(text.slice(0,140))}</span></span>`:weekly?'<span class="write-hint">기록 남기기</span>':''}
@@ -107,7 +107,7 @@ function planner(){
   const count=[...dates.values()].filter(row=>row.entries.length).length;
   return `<div class="cover planner-cover">
     <button class="date" data-action="calendar" title="날짜 선택">${plannerTitle(start,end)}</button>
-    <div class="row"><button data-action="note">${icon('edit',15)}${title} ${note?'수정':'쓰기'}</button></div></div>
+    <div class="row"><button data-action="note">${icon('edit',15)}${title} ${note?'수정':'쓰기'}</button></div>${attribution}</div>
     ${note?`<button class="paper" data-action="note"><strong>${title}</strong><span>${esc(note)}</span></button>`:''}
     <div class="sectionline planner-heading"><h2>${weekly?'주간':'월간'} 다이어리</h2>
       <span>${count}일 기록</span>

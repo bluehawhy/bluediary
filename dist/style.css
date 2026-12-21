@@ -365,3 +365,31 @@ nav .marker,#popover .marker{--size:26px}
   #top.diary-bar .mobile{display:none!important}
   .planner-cover .date{font-size:18px}
 }
+
+.cover{position:relative}
+.cover .row .sky{font-size:inherit;white-space:nowrap}
+.weather-source{font-size:12px;letter-spacing:-.01em;color:#365777;text-decoration:none}
+.weather-source:hover{text-decoration:underline}
+.cover>.weather-source{position:absolute;right:10px;bottom:8px;padding:2px 6px;border-radius:5px;background:#ffffffe3}
+.sky-options{width:211px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.sky-options>:not([data-action=set-weather]),.sky-options>[data-id=clear]{grid-column:1/-1}
+.sky-options strong,.sky-options small,.sky-options .weather-source{padding:6px 10px}
+.sky-options small,.sky-options .weather-source{border-top:1px solid var(--line);color:#586d86}
+#popover .sky-options button{padding:8px 7px;font-size:14px}
+#popover .sky-options [data-id=clear]{color:var(--blue)}
+.day-status{display:flex;gap:3px}
+.day-status:has(.sky:empty):has(.planner-mood:empty),.planner-mood:empty,.day-status .sky:empty{display:none}
+@media(max-width:900px),(min-width:1091px) and (max-width:1240px){.month-grid .day-status .sky:not(:empty)+.planner-mood{display:none}}
+@media(max-width:760px){
+  .cover>.weather-source{font-size:11px;bottom:4px;right:7px}
+  .week-list .day-status{display:flex;flex-direction:column;font-size:14px}
+  .month-grid .day-status{right:4px}
+}
+@media(max-width:590px){
+  .month-grid .day-status{display:flex;position:static;justify-content:center;font-size:13px}
+  .month-grid .day-status:has(.sky:empty):has(.planner-mood:empty){display:none}
+  .month-grid .planner-day{gap:1px;min-height:85px}
+  .month-grid .day-status .sky:not(:empty)+.planner-mood{display:inline}
+  .cover .row button{padding:0 7px;gap:3px}
+}
+@media(max-width:390px){.cover .row button>svg:last-child{display:none}.cover .row .sky{font-size:11px}}

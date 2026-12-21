@@ -5,21 +5,17 @@ const uid = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new
 const pad = n => String(n).padStart(2,'0');
 const dateKey = d => [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
 const fromKey = key => new Date(key+'T12:00:00');
-const today = () => dateKey(new Date());
 const move = (key,n) => { const d=fromKey(key); d.setDate(d.getDate()+n); return dateKey(d); };
 const weekdays = '일월화수목금토';
 function dateLabel(key) {
   const d=fromKey(key);
   return d.getMonth()+1+'월 '+d.getDate()+'일 '+weekdays[d.getDay()]+'요일';
 }
-const stamp = () => {const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
 const timeLabel = t => (+t.slice(0,2)<12?'오전 ':'오후 ')+(+t.slice(0,2)%12||12)+t.slice(2);
 const colors = ['#e8882d','#347cf0','#9160e9','#1ca47c','#e85d87','#378eab','#68738e'];
 const marks = [8,9,10,11,12,13,15];
 const moods = ['좋아요','행복해요','평온해요','그저 그래요','슬퍼요','화나요','피곤해요'];
 const faces = ['😊','😄','😌','😐','😢','😡','😴'];
-const weather = ['맑음','구름 조금','흐림','비','눈','바람'];
-const skies = ['☀️','🌤️','☁️','🌧️','❄️','🌬️'];
 const nav = {day:[1,'다이어리'],all:[4,'전체 기록'],saved:[5,'북마크'],todos:[6,'할 일'],review:[7,'돌아보기']};
 const modal=$('#modal'), pop=$('#popover');
 let day=today(), month=day.slice(0,7), view='day', channel='life', reverse=false;
@@ -37,7 +33,7 @@ function seed() {
   ['늦은 오후, 동네 책방에서 여행 에세이를 한 권 골랐다. #독서','강변 따라 걷기 30분. #산책','친구가 보내 준 따뜻한 문자 한 통.','발표 자료 초안을 마무리했다.','다음 여행에는 필름 카메라를 챙기자. #여행','오랜만에 아침 스트레칭을 했다.','저녁 하늘이 온통 분홍빛이었다. #산책','귤을 나눠 주신 옆집 어르신께 감사한 날.','점심시간에 읽는 책이 의외로 잘 읽힌다. #독서','다음 휴가에는 바다가 보이는 작은 집에서 지내고 싶다. #여행','올해 찍은 사진을 한 달씩 모아 봤다. #포토북'].forEach((text,i)=>add([1,2,4,6,7,9,11,12,15,17,19][i],['life','move','thanks','work','ideas','move','life','thanks','life','ideas','life'][i],'17:35',text,{saved:i===1}));
   return {version:1,name:'나의 다이어리',channels:['일상','업무','아이디어','운동','감사'].map((name,i)=>({id:['life','work','ideas','move','thanks'][i],name,color:i,mark:i})),entries,
     tasks:['아침 스트레칭','주간 계획 정리하기','책 30분 읽기','저녁 산책하기'].map((text,i)=>({id:uid(),day,text,done:!i,example:true})),
-    info:{[day]:{weather:0,mood:0,example:true}}};
+    info:{[day]:{mood:0,example:true}}};
 }
 
 // Keep the diary on this device. A stale tab must never replace newer edits.
@@ -116,13 +112,13 @@ function topbar(){
     <i></i>${button('panel','rightpanel','달력과 할 일 열기/닫기','','desktop')}${button('calendar','calendar','달력 열기','','mobile')}`;
 }
 function banner(){
-  const {weather:w,mood:m}=data.info[day]||{};
+  const {mood:m}=data.info[day]||{};
   return `<div class="cover">
     <button data-action="calendar" class="date" title="날짜 선택">${dateLabel(day)}</button>
     <div class="row">
-      <button data-action="weather">${w===0?'<span class="sun">'+icon('sun',18,true)+'</span>':skies[w]||icon('sun',17)} ${weather[w]||'날씨'} ${icon('down',13)}</button>
+      <button data-action="weather">${weatherSlot(day)} ${icon('down',13)}</button>
       <button data-action="mood"><span>${faces[m]||icon('smile',17)}</span> ${moods[m]||'기분'} ${icon('down',13)}</button>
-    </div></div>`;
+    </div>${attribution}</div>`;
 }
 const pending=()=>data.tasks.filter(t=>!t.done).length;
 function calendar(){
@@ -241,7 +237,7 @@ function resizeInput(){
   el.style.height='auto';el.style.height=Math.min(el.scrollHeight,134)+'px';
 }
 function render(){
-  sidebar();topbar();stream();panel();composer();
+  sidebar();topbar();stream();panel();composer();syncWeather();
 }
 function navigate(target,key=day){
   closeModal();pop.hidden=true;
@@ -348,7 +344,7 @@ function settings(){
   show('다이어리 설정',field('다이어리 이름',data.name,24),({text})=>{
     if(text.trim())change(()=>data.name=text.trim(),closeModal);
   });
-  modal.insertAdjacentHTML('beforeend',`<div class="settings"><p class="quiet">일기와 사진은 이 브라우저에 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업을 내려받으세요.</p>
+  modal.insertAdjacentHTML('beforeend',`<div class="settings"><p class="quiet">${attribution} · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a><br>서울 중심 좌표를 기준으로 날씨 코드를 한국어와 그림으로 표시합니다.</p><p class="quiet">일기와 사진은 이 브라우저에 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업을 내려받으세요.</p>
     ${option('export','백업 내려받기','','download')}${option('restore','백업 복원','','upload')}
     ${[...data.entries,...data.tasks,...Object.values(data.info)].some(x=>x.example)?option('samples','예시 기록 지우기','','trash'):''}</div>`);
 }
@@ -422,15 +418,15 @@ function dispatch(action,id,anchor){
     case 'open-date':return openDate(id);
     case 'current':return planning()?navigate(view,today()):go(today());
     case 'day':return view==='review'||planning()?navigate(view,id):go(id);
-    case 'period':period=id;topbar();return stream();
+    case 'period':period=id;topbar();stream();return syncWeather();
     case 'today':return go(today());
     case 'prev':case 'next':return shiftPeriod(action==='next'?1:-1);
-    case 'mood':case 'weather': {
-      const isMood=action==='mood';
-      return popup(anchor,(isMood?moods:weather).map((name,i)=>option('set-'+action,(isMood?faces:skies)[i]+' '+name,i)).join('')+option('set-'+action,'선택 해제','clear'));
-    }
+    case 'weather':return popup(anchor,weatherMenu());
+    case 'retry-weather':weatherCache.delete(day);return syncWeather();
+    case 'mood':return popup(anchor,moods.map((name,i)=>option('set-mood',faces[i]+' '+name,i)).join('')+option('set-mood','선택 해제','clear'));
     case 'set-mood':case 'set-weather':return change(()=>{
       const info=data.info[day]??={};
+      if(info.example)delete info.weather;
       info.example=false;
       if(id==='clear')delete info[action.slice(4)];else info[action.slice(4)]=+id;
     });
@@ -438,7 +434,7 @@ function dispatch(action,id,anchor){
     case 'edit-task':return taskForm(t);
     case 'check':return change(()=>t.done=!t.done);
     case 'delete-task':return ask('할 일 삭제','이 할 일을 삭제할까요?',()=>data.tasks=data.tasks.filter(x=>x!==t));
-    case 'sort':reverse=!reverse;return stream();
+    case 'sort':reverse=!reverse;stream();return syncWeather();
     case 'save':return change(()=>e.saved=!e.saved);
     case 'entry-menu':return popup(anchor,[['thread','댓글','reply'],['to-task','할 일로 추가','task'],['copy','내용 복사','layers'],['edit','수정','edit'],['delete','삭제','trash']].map(([a,label,s])=>option(a,label,id,s)).join(''));
     case 'edit':return edit(e);
