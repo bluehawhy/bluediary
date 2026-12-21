@@ -6,7 +6,7 @@ Future<Json> _get(String host, String path, Json params) async {
   final uri=Uri.https(host,path,params.map((k,v)=>MapEntry(k,v.toString())));
   final res=await http.get(uri).timeout(const Duration(seconds:10));
   if(res.statusCode!=200) throw const FormatException();
-  return jsonDecode(utf8.decode(res.body));
+  return jsonDecode(utf8.decode(res.bodyBytes));
 }
 
 Future<List<Json>> findCities(String query) async {
