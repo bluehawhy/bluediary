@@ -26,7 +26,7 @@ TextStyle font(double size,[Color color=ink,FontWeight weight=FontWeight.w600])=
 BoxDecoration box(Color fill,[double r=12,Color? border])=>BoxDecoration(
   color:fill,borderRadius:BorderRadius.circular(r),border:border==null?null:Border.all(color:border));
 Widget icon(IconData i,String tip,VoidCallback fn,[Color color=muted])=>IconButton(
-  tooltip:tip,icon:Icon(i,size:20,color:color),onPressed:fn);
+  constraints:const BoxConstraints.tightFor(width:40,height:40),padding:EdgeInsets.zero,tooltip:tip,icon:Icon(i,size:20,color:color),onPressed:fn);
 Widget sticker(int i,[double s=26])=>SizedBox.square(dimension:s,child:Stack(children:[
   Positioned(left:-(i%4)*s,top:-(i~/4)*s,width:4*s,height:4*s,
     child:Image.asset('dist/stickers.webp',filterQuality:FilterQuality.medium))
@@ -193,16 +193,17 @@ class _HomeState extends State<Home> {
   Widget toolbar(){
     final tiny=MediaQuery.sizeOf(context).width<400;
     final simple=MediaQuery.sizeOf(context).width<960;
-    return Padding(padding:EdgeInsets.symmetric(horizontal:small?3:14),child:SizedBox(height:small?58:70,child:Row(children:[
+    return Padding(padding:EdgeInsets.symmetric(horizontal:small?3:14),child:SizedBox(height:small?56:66,child:Row(children:[
       icon(small?Icons.menu_rounded:Icons.view_sidebar_outlined,'메뉴',(){
         if(small){scaffold.currentState!.openDrawer();}else{update(()=>collapsed=!collapsed);}
       }),
       if(!simple || !views.containsKey(view))...[
-        gap(7),Flexible(child:Text(title,style:font(19,ink,FontWeight.w800),overflow:TextOverflow.ellipsis)),
+        gap(7),ConstrainedBox(constraints:BoxConstraints(maxWidth:small?100:230),
+          child:Text(title,style:font(19,ink,FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis)),
         gap(small?3:18)
       ],
       if(views.containsKey(view))Container(padding:const EdgeInsets.all(3),decoration:box(tint),child:Row(children:[
-        for(final v in views.entries)surface(Padding(padding:EdgeInsets.symmetric(horizontal:small?7:12,vertical:7),
+        for(final v in views.entries)surface(Padding(padding:EdgeInsets.symmetric(horizontal:tiny?5:small?7:12,vertical:7),
           child:Row(children:[if(!simple)...[sticker(views.keys.toList().indexOf(v.key)+1,21),gap(5)],
             Text(v.value,style:font(small?13:14,view==v.key?blue:muted))])),
             ()=>go(v.key),bg:view==v.key?Colors.white:tint,radius:9)

@@ -26,14 +26,15 @@ extension Timeline on _HomeState {
     final saved=e['saved']==true;
     final List replies=e['replies'];
     final String text=e['text'];
-    return Padding(padding:const EdgeInsets.symmetric(vertical:13),child:Row(
+    return Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(
       crossAxisAlignment:CrossAxisAlignment.start,children:[
         badge(ch,small?35:42),gap(small?9:13),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Row(children:[
-            Flexible(child:Text(ch['name'],style:font(16,ink,FontWeight.w700),overflow:TextOverflow.ellipsis)),
-            gap(10),Text(clock(e['time']),style:font(12,muted,FontWeight.w400)),
-            const Spacer(),
+            Expanded(child:Row(children:[
+              Flexible(child:Text(ch['name'],style:font(16,ink,FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)),
+              gap(10),Text(clock(e['time']),style:font(12,muted,FontWeight.w400))
+            ])),
             icon(saved?Icons.bookmark_rounded:Icons.bookmark_border_rounded,'북마크',()=>change(()=>e['saved']=!saved),saved?blue:muted),
             PopupMenuButton<String>(tooltip:'기록 메뉴',icon:const Icon(Icons.more_horiz,color:muted),
               onSelected:(action)=>entryAction(action,e),itemBuilder:(_)=>[

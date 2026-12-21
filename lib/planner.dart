@@ -43,7 +43,7 @@ extension Planner on _HomeState {
     final entries=db.entries.where(within);
     final dates=entries.map((e)=>e['day']).toSet().length;
     return ClipRRect(borderRadius:BorderRadius.circular(19),child:LayoutBuilder(builder:(_,c){
-      final h=(c.maxWidth/(month?5:4.4)).clamp(small?138.0:150.0,month?178.0:196.0).toDouble();
+      final h=(c.maxWidth/(month?5:4.4)).clamp(small?132.0:142.0,MediaQuery.sizeOf(context).height<690?142.0:month?178.0:196.0).toDouble();
       return SizedBox(height:h,child:Stack(fit:StackFit.expand,children:[
         if(month)Positioned(top:-season*h,width:c.maxWidth,height:4*h,
           child:Image.asset('dist/seasons.webp',fit:BoxFit.fill))
@@ -115,7 +115,7 @@ extension Planner on _HomeState {
                 if(!narrow)Expanded(child:Text(entry['text'],maxLines:2,overflow:TextOverflow.ellipsis,style:font(12))),
                 if(narrow&&entries.length>1)Center(child:Text('+${entries.length-1}',style:font(10,tone)))
               ]
-            ]else if(inMonth&&db.jobs(d).isNotEmpty)sticker(6,18)
+            ]else if(inMonth&&db.jobs(d).isNotEmpty)Center(child:sticker(6,18))
           ])),()=>choose(d),bg:bg));
       }
       return Column(children:[
