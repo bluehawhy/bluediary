@@ -30,6 +30,7 @@ with connect() as db:
         email text PRIMARY KEY, digest text NOT NULL, attempts int NOT NULL DEFAULT 0,
         issued timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE bd_codes ADD COLUMN IF NOT EXISTS link_digest text;
     CREATE TABLE IF NOT EXISTS bd_sends (
         address text NOT NULL, source text NOT NULL, sent timestamptz NOT NULL DEFAULT now()
     );
@@ -111,12 +112,46 @@ def otp_hash(email, code):
     return hmac.digest(MAIL_KEY.encode(), (email + ':' + code).encode(), 'sha256').hex()
 
 
+def verification_message(email, code, link):
+    msg = EmailMessage()
+    msg['Subject'] = '블루다이어리 이메일 인증'
+    msg['From'], msg['To'] = SENDER, email
+    notice = ('본인이 요청한 경우에만 인증하세요. 다른 사람이 보낸 요청을 승인하면 '
+              '그 기기에서 내 기록을 볼 수 있습니다. 링크와 번호는 공유하지 마세요.')
+    caption = '인증을 요청한 브라우저에서 링크를 열면 원래 창에서 인증이 완료됩니다.'
+    fallback = '다른 기기에서 메일을 읽고 있다면 원래 화면에 아래 번호를 입력하세요.'
+    intro = f'{caption}\n{link}\n\n{fallback}\n' if link else ''
+    msg.set_content(f'블루다이어리 이메일 인증\n\n{intro}인증번호  {code}\n'
+                    f'10분 이내에 한 번만 사용할 수 있습니다.\n\n{notice}')
+    button = f"""
+        <p style="margin:12px 0 20px">{caption}</p>
+        <a href="{link}" style="display:inline-block;padding:14px 28px;border-radius:12px;
+           background:#1867cf;color:white;text-decoration:none;font-weight:700">이메일 인증하기</a>
+        <p style="margin:28px 0 8px">{fallback}</p>""" if link else '<p>인증번호를 입력해 주세요.</p>'
+    msg.add_alternative(f"""<!doctype html><html lang="ko"><body style="margin:0;background:#f2f7ff">
+      <div style="max-width:460px;margin:24px auto;background:white;border:1px solid #d9e8ff;
+           padding:30px;border-radius:18px;font:15px/1.7 sans-serif;color:#203552">
+        <b style="color:#1867cf">🌴 블루다이어리</b>
+        <h1 style="font-size:22px;margin:12px 0">이메일 인증</h1>
+        {button}
+        <div style="font:700 28px monospace;letter-spacing:5px;padding:12px 0">{code}</div>
+        <p>10분 이내에 한 번만 사용할 수 있어요.</p>
+        <p style="border-top:1px solid #e5ecf5;padding-top:16px;font-size:13px;color:#526581">{notice}</p>
+      </div></body></html>""", subtype='html')
+    return msg
+
+
+
 @app.post('/auth/request')
 def send():
     email = address()
     source = digest(request.remote_addr or 'local')
     code = f'{secrets.randbelow(1000000):06d}'
     signature = otp_hash(email, code)
+    # The channel only identifies the waiting tab. The proof is sent solely by email.
+    link_token = secrets.token_urlsafe(32) if payload().get('link') is True else None
+    channel = secrets.token_urlsafe(24) if link_token else None
+    link = f'{ORIGIN}/bluediary/verify.html#{channel}.{link_token}' if link_token else None
     with connect() as db:
         db.execute('LOCK TABLE bd_sends IN EXCLUSIVE MODE')
         db.execute("DELETE FROM bd_sends WHERE sent < now() - interval '1 hour'")
@@ -130,15 +165,10 @@ def send():
         if any(n >= limit for n,limit in zip(counts,(1,6,60,100))):
             abort(429)
         db.execute('INSERT INTO bd_sends(address,source) VALUES (%s,%s)', (digest(email),source))
-        db.execute("""INSERT INTO bd_codes(email,digest) VALUES(%s,%s)
-            ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,issued=now(),attempts=0""",
-            (email,signature))
-    msg = EmailMessage()
-    msg['Subject'] = '블루다이어리 이메일 인증번호'
-    msg['From'], msg['To'] = SENDER, email
-    msg.set_content(f'블루다이어리 인증번호는 {code}입니다.\n10분 안에 입력해 주세요.\n'
-                    '이메일을 연결하면 이 기기와 계정의 기록이 합쳐집니다.\n'
-                    '직접 요청하지 않았다면 이 메일을 무시해 주세요. 인증번호는 다른 사람에게 알려주지 마세요.')
+        db.execute("""INSERT INTO bd_codes(email,digest,link_digest) VALUES(%s,%s,%s)
+            ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,link_digest=excluded.link_digest,
+                issued=now(),attempts=0""", (email,signature,digest(link_token) if link_token else None))
+    msg = verification_message(email, code, link)
     try:
         with smtplib.SMTP_SSL('smtp.resend.com', 465, timeout=12, context=ssl.create_default_context()) as smtp:
             smtp.login('resend', MAIL_KEY.strip())
@@ -148,20 +178,29 @@ def send():
         with connect() as db:
             db.execute('DELETE FROM bd_codes WHERE email=%s AND digest=%s', (email,signature))
         abort(502)
-    return jsonify(sent=True)
+    return jsonify(sent=True, channel=channel)
 
 
 @app.post('/auth/verify')
 def verify():
     email = address()
-    code = payload().get('code')
-    if not isinstance(code,str) or not re.fullmatch('[0-9]{6}',code):
+    data = payload()
+    via_link = 'link_token' in data
+    if via_link == ('code' in data):
         abort(400)
+    proof = data['link_token' if via_link else 'code']
+    pattern = r'[A-Za-z0-9_-]{43}' if via_link else r'[0-9]{6}'
+    if not isinstance(proof, str) or not re.fullmatch(pattern, proof):
+        abort(400)
+    candidate = digest(proof) if via_link else otp_hash(email, proof)
     with connect() as db:
-        row = db.execute("""SELECT digest FROM bd_codes WHERE email=%s AND attempts<5
+        # Both proofs share a single locked row, expiry and consumption point.
+        row = db.execute("""SELECT digest,link_digest FROM bd_codes WHERE email=%s AND attempts<5
             AND issued>now()-interval '10 minutes' FOR UPDATE""", (email,)).fetchone()
-        if not row or not hmac.compare_digest(row[0],otp_hash(email,code)):
-            db.execute('UPDATE bd_codes SET attempts=attempts+1 WHERE email=%s', (email,))
+        expected = row[1 if via_link else 0] if row else None
+        if not expected or not hmac.compare_digest(expected,candidate):
+            if row and not via_link:
+                db.execute('UPDATE bd_codes SET attempts=attempts+1 WHERE email=%s', (email,))
             return jsonify(error=401), 401
         db.execute('DELETE FROM bd_codes WHERE email=%s', (email,))
         # Check existence only after authentication. A named but empty diary
@@ -262,5 +301,6 @@ def sync():
 for rule in list(app.url_map.iter_rules()):
     if rule.endpoint!='static':
         app.add_url_rule('/bluediary'+rule.rule, 'public_'+rule.endpoint, app.view_functions[rule.endpoint],
-                         methods=rule.methods)
+                         # Keep Flask's automatic preflight instead of calling the POST handler.
+                         methods=rule.methods - {'OPTIONS'})
 
