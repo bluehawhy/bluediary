@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f9ff">
+  <link rel="icon" type="image/webp" href="assets/dist/palm-diary.webp">
+  <title>블루다이어리</title>
+  <style>body{margin:0;background:#f6f9ff}#loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;font:700 20px sans-serif;color:#193651}</style>
+</head>
+<body>
+  <div id="loading"><img width="78" alt="" src="assets/dist/palm-diary.webp">블루다이어리</div>
+  <script>window.addEventListener('flutter-first-frame',()=>document.getElementById('loading')?.remove(),{once:true})</script>
+  <script src="storage.js"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

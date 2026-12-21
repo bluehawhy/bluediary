@@ -1,0 +1,24 @@
+name: bluediary
+description: 블루다이어리
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.2
+  url_launcher: ^6.3.1
+  file_picker: ^10.3.3
+  image_picker: ^1.1.2
+  path_provider: ^2.1.5
+flutter:
+  uses-material-design: true
+  assets:
+    - dist/palm-diary.webp
+    - dist/sea.webp
+    - dist/seasons.webp
+    - dist/stickers.webp
+    - dist/morning.webp

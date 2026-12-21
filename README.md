@@ -30,15 +30,17 @@
 
 [Open-Meteo](https://open-meteo.com/)의 예보 및 과거 날씨 데이터([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))를 한국어와 아이콘으로 변환해 표시합니다. 브라우저가 선택한 지역 좌표와 조회 기간을 사용해 외부 API를 호출합니다. 지역 검색 시 입력한 지명을 Open-Meteo에 전송하며 [GeoNames](https://www.geonames.org/) 기반 결과를 표시합니다. 기기 위치 권한은 필요 없으며 일기 내용과 사진을 전송하지 않습니다. 백업에는 위치 설정과 직접 지정한 날씨가 포함됩니다. 외부 연결이 없거나 자료 제공 범위를 벗어난 날짜는 자동 날씨가 표시되지 않습니다.
 
-## 실행
+## Flutter 웹 실행과 배포
 
-빌드나 패키지 설치가 필요 없습니다. 저장소 루트에서 아래 명령을 실행하고 [로컬 다이어리](http://localhost:8080/)를 엽니다.
+Flutter stable SDK를 설치한 뒤 저장소 루트에서 실행합니다.
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+flutter pub get
+flutter run -d chrome
+flutter build web --release --base-href=/bluediary/
 ```
 
-웹 서버에서는 `dist/`의 내용을 HTTPS로 제공하세요. 모든 리소스는 상대 경로를 사용합니다.
+Blue Waikiki 서버는 main 브랜치에서 Flutter 웹을 빌드하고 `build/web/`을 [블루다이어리](https://app.bluewaikiki.top/bluediary/)에 게시합니다. 다른 경로에서 서비스할 때는 base-href를 해당 경로로 바꾸세요.
 
 ## 보관과 백업
 
@@ -48,11 +50,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 ## 구성
 
-- `dist/index.html`과 `dist/style.css`에 화면 구조와 반응형 레이아웃이 있습니다.
-- `dist/preferences.js`에서 표시 설정과 지역 검색을 처리합니다.
-- `dist/calendar.css`와 `dist/seasons.webp`는 월간 달력의 스타일과 계절별 표지입니다.
-- `dist/diary.js`에서 기록 저장, 검색, 달력, 할 일, 백업을 처리합니다.
-- `dist/seoul.js`에서 서울 시각, 날씨 조회 및 표시를 처리합니다.
-- `dist/planner.js`에서 기간 계산, 메모와 주간·월간 다이어리를 처리합니다.
-- `dist/stickers.webp`는 4×4 배열의 일러스트 아이콘입니다. `dist/icons.js`는 조작 버튼, `dist/palm-diary.webp`는 블루다이어리 로고와 브라우저 탭 아이콘에 사용합니다.
-- `dist/sea.webp`와 `dist/morning.webp`는 이 프로젝트용으로 생성한 표지와 예시 사진입니다.
+- `lib/main.dart`, `lib/timeline.dart`, `lib/planner.dart`, `lib/dialogs.dart`에서 Flutter 화면과 입력을 처리합니다.
+- `lib/diary.dart`는 기록과 기존 버전 1 JSON 백업, `lib/weather.dart`는 날씨와 지역 검색을 담당합니다.
+- `lib/storage_web.dart`와 `web/storage.js`는 기존 IndexedDB를 사용하고, `lib/storage_io.dart`는 앱 문서 폴더에 저장합니다. 모바일 플랫폼 프로젝트 생성, 사진 접근 권한 설정과 기기 검증은 앱 빌드 시 별도로 필요합니다.
+- `dist/`에 이전 버전 소스와 공용 일러스트가 남아 있습니다. Flutter는 pubspec.yaml에 지정한 WebP 이미지만 사용합니다.

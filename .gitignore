@@ -1,0 +1,8 @@
+.dart_tool/
+.buildlog
+build/
+.flutter-plugins*
+.idea/
+.packages
+.DS_Store
+.openai/

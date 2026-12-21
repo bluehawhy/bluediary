@@ -1,0 +1,201 @@
+part of 'main.dart';
+
+bool hasPhoto(Json e)=>(e['photo']??'').isNotEmpty;
+Widget picture(Json e,{double radius=12,BoxFit fit=BoxFit.cover}){
+  final String src=e['photo'];
+  Widget error(BuildContext ctx,Object obj,StackTrace? stack)=>const Center(child:Icon(Icons.broken_image_outlined));
+  return ClipRRect(borderRadius:BorderRadius.circular(radius),child:src=='morning.webp'?
+    Image.asset('dist/morning.webp',fit:fit,errorBuilder:error):
+    Image.memory(base64Decode(src.split(',').last),fit:fit,errorBuilder:error));
+}
+String clock(String time){
+  final h=int.parse(time.split(':').first);
+  return '${h<12?'오전':'오후'} ${h%12==0?12:h%12}${time.substring(2)}';
+}
+
+extension Timeline on _HomeState {
+  Widget heading(String title,int n)=>Row(children:[
+    Text(title,style:font(18,ink,FontWeight.w800)),gap(8),
+    Container(decoration:box(active,8),padding:const EdgeInsets.symmetric(horizontal:7,vertical:2),child:Text('$n',style:font(12,blue))),
+    const Spacer(),TextButton.icon(onPressed:()=>update(()=>reverse=!reverse),
+      icon:const Icon(Icons.swap_vert,size:17,color:muted),label:Text((view=='day')!=reverse?'오래된 순':'최신순',style:font(13,muted)))
+  ]);
+
+  Widget entry(Json e){
+    final ch=db.channel(e['ch']);
+    final saved=e['saved']==true;
+    final List replies=e['replies'];
+    final String text=e['text'];
+    return Padding(padding:const EdgeInsets.symmetric(vertical:13),child:Row(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        badge(ch,small?35:42),gap(small?9:13),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Row(children:[
+            Flexible(child:Text(ch['name'],style:font(16,ink,FontWeight.w700),overflow:TextOverflow.ellipsis)),
+            gap(10),Text(clock(e['time']),style:font(12,muted,FontWeight.w400)),
+            const Spacer(),
+            icon(saved?Icons.bookmark_rounded:Icons.bookmark_border_rounded,'북마크',()=>change(()=>e['saved']=!saved),saved?blue:muted),
+            PopupMenuButton<String>(tooltip:'기록 메뉴',icon:const Icon(Icons.more_horiz,color:muted),
+              onSelected:(action)=>entryAction(action,e),itemBuilder:(_)=>[
+                for(final s in ['댓글','할 일에 추가','복사','수정','삭제'])PopupMenuItem(value:s,child:Text(s))
+              ])
+          ]),
+          if(text.isNotEmpty)SelectableText(text,style:font(15.5,ink,FontWeight.w400).copyWith(height:1.62)),
+          if(hasPhoto(e))...[gap(11),Align(alignment:Alignment.centerLeft,child:ConstrainedBox(
+            constraints:const BoxConstraints(maxWidth:560,maxHeight:225),child:GestureDetector(
+              onTap:()=>zoom(e),child:AspectRatio(aspectRatio:2.5,child:picture(e)))))],
+          if(replies.isNotEmpty)Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>entryAction('댓글',e),icon:const Icon(Icons.chat_bubble_outline,size:16),
+            label:Text('댓글 ${replies.length}개')))
+        ]))
+      ]));
+  }
+
+  void zoom(Json e)=>showDialog<void>(context:context,builder:(ctx)=>Dialog.fullscreen(
+    backgroundColor:Colors.black87,child:Stack(fit:StackFit.expand,children:[
+      InteractiveViewer(child:picture(e,fit:BoxFit.contain)),Positioned(right:18,top:18,child:icon(Icons.close,'닫기',()=>Navigator.pop(ctx),Colors.white))
+    ])));
+
+  Future<void> entryAction(String action,Json e)async{
+    switch(action){
+      case '댓글':
+        final value=await prompt('댓글',extra:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(e['text'],style:font(15)),gap(12),for(final r in e['replies'])...[
+            Text("${r['day']}  ${r['time']}",style:font(12,muted)),Text(r['text']),gap(12)]
+        ]));
+        if(value!=null)change((){
+          e['example']=false;e['replies'].add(<String,dynamic>{'day':today().key,'time':stamp(),'text':value});
+        });
+      case '수정':
+        String selected=e['ch'];
+        final value=await prompt('기록 수정',initial:e['text'],allowEmpty:hasPhoto(e),
+          extra:DropdownButtonFormField<String>(value:selected,isExpanded:true,
+            items:[for(final c in db.channels)DropdownMenuItem<String>(value:c['id'],child:Text(c['name']))],
+            onChanged:(v)=>selected=v!));
+        if(value!=null)change(()=>e.addAll({'text':value,'ch':selected,'example':false}));
+      case '할 일에 추가':newTask(initial:e['text'],date:e['day']);
+      case '복사':
+        await Clipboard.setData(ClipboardData(text:"${e['day']} · ${db.channel(e['ch'])['name']}\n${e['text']}"));
+        toast('기록을 복사했어요.');
+      case '삭제':
+        if(await confirm('기록 삭제','사진과 댓글을 포함한 이 기록을 삭제할까요?'))change(()=>db.entries.remove(e));
+    }
+  }
+
+  Widget timeline(){
+    final daily=view=='day';
+    final padding=EdgeInsets.only(top:small?12:22,bottom:20);
+    if(view=='todos'){
+      final jobs=db.tasks.toList()..sort((a,b)=>b['day'].compareTo(a['day']));
+      return ListView(padding:padding,children:[
+        Row(children:[Text('남은 할 일 ${jobs.where((t)=>!t['done']).length}개',style:font(18)),
+          const Spacer(),TextButton.icon(onPressed:()=>newTask(),icon:const Icon(Icons.add),label:const Text('할 일 추가'))]),
+        for(final t in jobs)taskRow(t,details:true)
+      ]);
+    }
+    var list=db.entries.where((e)=>switch(view){
+      'day'=>e['day']==day.key,'saved'=>e['saved']==true,'search'=>db.matches(e,query),
+      'all'=>true,'review'=>within(e),_=>e['ch']==view
+    }).toList()..sort((a,b)=>"${a['day']} ${a['time']}".compareTo("${b['day']} ${b['time']}"));
+    if(daily==reverse)list=list.reversed.toList();
+    if(view=='review'){
+      final tasks=db.tasks.where(within);
+      final picks=<Json>[];
+      for(final c in db.channels){
+        final matches=list.where((e)=>e['ch']==c['id']);
+        if(matches.isNotEmpty)picks.add(matches.firstWhere((e)=>e['saved']==true,orElse:()=>matches.first));
+      }
+      final faces=[for(var d=start;!d.isAfter(end);d=d.plus(1))mood(d)].join();
+      return ListView(padding:padding,children:[
+        cover(),gap(12),Wrap(spacing:7,children:[for(final v in views.entries)ChoiceChip(label:Text(v.value),
+          selected:reviewMode==v.key,onSelected:(_){update(()=>reviewMode=v.key);sync();})]),
+        gap(16),Text('완료한 일 ${tasks.where((t)=>t['done']).length}/${tasks.length}   ·   북마크 ${list.where((e)=>e['saved']==true).length}개',style:font(15)),
+        if(faces.isNotEmpty)Text(faces,style:font(22)),gap(20),Text('채널별 하이라이트',style:font(18)),
+        if(picks.isEmpty)empty(),for(final e in picks)...[dateLink(e),entry(e)]
+      ]);
+    }
+    return ListView.builder(padding:padding,itemCount:list.length+1,itemBuilder:(_,i){
+      if(i==0)return Column(children:[
+        if(daily)...[cover(),gap(13)],
+        heading(daily?'타임라인':view=='search'?'검색 결과':title,list.length),
+        if(view=='search')Align(alignment:Alignment.centerLeft,child:ActionChip(label:Text(query),onPressed:search)),
+        if(list.isEmpty)empty()
+      ]);
+      final e=list[i-1];
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        if(!daily&&(i==1||list[i-2]['day']!=e['day']))dateLink(e),
+        entry(e),if(i<list.length)const Divider()
+      ]);
+    });
+  }
+
+  Widget dateLink(Json e)=>TextButton(onPressed:()=>go('day',DateTime.parse("${e['day']}T00:00:00Z")),child:Text(e['day']));
+  Widget empty()=>Padding(padding:const EdgeInsets.symmetric(vertical:42),child:Column(children:[
+    sticker(1,52),gap(10),Text('아직 기록이 없어요',style:font(15,muted))]));
+
+  Future<void> send()async{
+    final text=draft.text.trim(),photo=attachment;
+    if(writing||(text.isEmpty&&photo.isEmpty))return;
+    final entry=<String,dynamic>{'id':uid(),'day':day.key,'ch':channel,'time':stamp(),'text':text,'photo':photo,'replies':<Json>[]};
+    if(await change(()=>db.entries.add(entry)) && mounted){
+      if(draft.text.trim()==text)draft.clear();
+      if(attachment==photo)update(()=>attachment='');
+      focus.requestFocus();
+      toast('${entry['day']}에 기록했어요.');
+    }
+  }
+  Future<void> attach()async{
+    try{
+      final x=await ImagePicker().pickImage(source:ImageSource.gallery,maxWidth:1800,maxHeight:1800,imageQuality:84);
+      if(x==null)return;
+      final bytes=await x.readAsBytes();
+      final type=switch(bytes.first){0x89=>'png',0xff=>'jpeg',0x52=>'webp',0x47=>'gif',_=>''};
+      if(type.isEmpty||bytes.length>15000000){toast('15MB 이하의 JPG, PNG, WebP 또는 GIF 사진을 선택해 주세요.');return;}
+      update(()=>attachment='data:image/$type;base64,${base64Encode(bytes)}');
+    }catch(_){toast('사진을 불러올 수 없어요.');}
+  }
+  void insert(String text){
+    final s=draft.selection;
+    final at=s.isValid?s.start:draft.text.length;
+    draft.value=TextEditingValue(text:draft.text.replaceRange(at,s.isValid?s.end:at,text),
+      selection:TextSelection.collapsed(offset:at+text.length));
+    focus.requestFocus();
+  }
+  Widget composer(){
+    final ch=db.channel(channel);
+    final compact=MediaQuery.sizeOf(context).width<365;
+    return Container(margin:EdgeInsets.only(top:6,bottom:small?9:20),padding:const EdgeInsets.fromLTRB(10,10,10,6),
+      decoration:box(Colors.white,18,const Color(0xffcbd9eb)).copyWith(boxShadow:const [
+        BoxShadow(color:Color(0x0f16458d),blurRadius:16,offset:Offset(0,3))]),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Row(children:[
+          PopupMenuButton<String>(tooltip:'채널 선택',onSelected:(v){update(()=>channel=v);if(isChannel)go(v);},
+            itemBuilder:(_)=>[for(final c in db.channels)PopupMenuItem<String>(value:c['id'],child:Row(children:[
+              badge(c,25),gap(7),Flexible(child:Text(c['name']))]))],
+            child:Row(children:[badge(ch,28),gap(5),ConstrainedBox(constraints:BoxConstraints(maxWidth:small?58:115),
+              child:Text(ch['name'],overflow:TextOverflow.ellipsis,style:font(14))),const Icon(Icons.expand_more,size:17,color:muted)])),
+          gap(10),Expanded(child:Focus(onKeyEvent:(_,event){
+            if(!small&&prefs['enter']&&event is KeyDownEvent&&event.logicalKey==LogicalKeyboardKey.enter&&
+              !HardwareKeyboard.instance.isShiftPressed&&draft.value.composing.isCollapsed){
+              send();return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },child:TextField(controller:draft,focusNode:focus,minLines:1,maxLines:4,
+            decoration:InputDecoration(border:InputBorder.none,contentPadding:const EdgeInsets.all(7),
+              hintStyle:font(14,muted,FontWeight.w400),hintText:day==today()?'오늘의 이야기를 남겨보세요':'${day.month}월 ${day.day}일에 기록하기'))))
+        ]),
+        if(attachment.isNotEmpty)Row(children:[SizedBox(width:68,height:50,child:picture({'photo':attachment})),
+          icon(Icons.close,'사진 빼기',()=>update(()=>attachment=''))]),
+        gap(5),Row(children:[
+          icon(Icons.image_outlined,'사진 첨부',attach),
+          PopupMenuButton<String>(tooltip:'이모지',icon:const Icon(Icons.sentiment_satisfied_alt_outlined,size:21,color:muted),
+            onSelected:insert,itemBuilder:(_)=>[for(final f in [...faces,'☕','🌴','❤️','✨','📷'])PopupMenuItem(value:f,child:Text(f))]),
+          icon(Icons.tag,'태그',()=>insert(draft.text.isEmpty?'#':' #')),
+          if(!compact)icon(Icons.check_box_outlined,'할 일 추가',()=>newTask()),
+          const Spacer(),FilledButton.icon(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:15),
+            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11))),
+            onPressed:send,icon:const Icon(Icons.send_rounded,size:16),label:const Text('기록하기'))
+        ])
+      ]));
+  }
+}
