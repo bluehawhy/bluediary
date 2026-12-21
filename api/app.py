@@ -164,7 +164,17 @@ def verify():
             db.execute('UPDATE bd_codes SET attempts=attempts+1 WHERE email=%s', (email,))
             return jsonify(error=401), 401
         db.execute('DELETE FROM bd_codes WHERE email=%s', (email,))
-        db.execute('INSERT INTO bd_accounts(email) VALUES (%s) ON CONFLICT DO NOTHING', (email,))
+        # Check existence only after authentication. A named but empty diary
+        # is a valid backup, even when it contains no journal entries.
+        if payload().get('restore_only') is True:
+            profile = db.execute(
+                "SELECT 1 FROM bd_records WHERE email=%s AND id='profile:name' AND body IS NOT NULL",
+                (email,)
+            ).fetchone()
+            if not profile:
+                return jsonify(error='diary_not_found'), 404
+        else:
+            db.execute('INSERT INTO bd_accounts(email) VALUES (%s) ON CONFLICT DO NOTHING', (email,))
         token = secrets.token_urlsafe(40)
         db.execute("INSERT INTO bd_sessions VALUES (%s,%s,now()+interval '90 days')", (digest(token),email))
     return jsonify(email=email,token=token)
