@@ -2,14 +2,19 @@ part of 'main.dart';
 
 extension SyncActions on _HomeState {
   Future<bool> createDiary(String name)async{
-    db.data['name']=name;
-    db.data['onboarded']=true;
+    final fresh=Diary.blank();
+    fresh.data['name']=name;
+    fresh.data['onboarded']=true;
+    fresh.data['preferences']=db.prefs;
     try{
-      await db.save();
-      if(mounted)openDiary();
+      await fresh.save();
+      if(mounted){
+        db=fresh;
+        day=today();
+        openDiary();
+      }
       return true;
     }catch(_){
-      db.data['onboarded']=false;
       toast('저장하지 못했어요. 다른 탭에서 다이어리를 만들었다면 새로고침해 주세요.');
       return false;
     }
@@ -30,7 +35,7 @@ extension SyncActions on _HomeState {
   }
 
   Future<void> pull({bool manual=false})async{
-    if(!mounted||welcome||!ready||db.token==null||fetching)return;
+    if(!mounted||widget.preview||welcome||!ready||db.token==null||fetching)return;
     if(writing||ModalRoute.of(context)?.isCurrent!=true)return;
     update(()=>fetching=true);
     try{

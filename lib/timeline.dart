@@ -58,6 +58,7 @@ extension Timeline on _HomeState {
     ])));
 
   Future<void> entryAction(String action,Json e)async{
+    if(widget.preview){explain('entry');return;}
     switch(action){
       case '댓글':
         final value=await prompt('댓글',extra:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -183,7 +184,7 @@ extension Timeline on _HomeState {
             return KeyEventResult.ignored;
           },child:TextField(controller:draft,focusNode:focus,minLines:1,maxLines:4,
             decoration:InputDecoration(border:InputBorder.none,contentPadding:const EdgeInsets.all(7),
-              hintStyle:font(14,muted,FontWeight.w400),hintText:day==today()?'오늘의 이야기를 남겨보세요':'${day.month}월 ${day.day}일에 기록하기'))))
+              hintStyle:font(14,muted,FontWeight.w400),hintText:widget.preview?'글과 사진을 남기는 곳이에요':day==today()?'오늘의 이야기를 남겨보세요':'${day.month}월 ${day.day}일에 기록하기'))))
         ]),
         if(attachment.isNotEmpty)Row(children:[SizedBox(width:68,height:50,child:picture({'photo':attachment})),
           icon(Icons.close,'사진 빼기',()=>update(()=>attachment=''))]),

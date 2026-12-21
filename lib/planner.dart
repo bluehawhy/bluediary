@@ -148,6 +148,7 @@ extension Planner on _HomeState {
       cover(),gap(7),Row(children:[
         TextButton.icon(icon:sticker(view=='week'?2:3,23),label:Text('${views[view]} 메모 ${note.isEmpty?'쓰기':'수정'}',style:font(14)),
           onPressed:()async{
+            if(widget.preview){explain('memo');return;}
             final value=await prompt('${views[view]} 메모',initial:note,allowEmpty:true);
             if(value!=null)change((){if(value.isEmpty){db.notes.remove(key);}else{db.notes[key]=value;}});
           }),

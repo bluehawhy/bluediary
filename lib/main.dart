@@ -54,7 +54,9 @@ void main(){
 }
 
 class Home extends StatefulWidget {
-  const Home({super.key});
+  final bool preview;
+  final Future<bool> Function(String)? onCreate;
+  const Home({super.key,this.preview=false,this.onCreate});
   @override
   State<Home> createState()=>_HomeState();
 }
@@ -69,6 +71,7 @@ class _HomeState extends State<Home> {
   AppLifecycleListener? lifecycle;
   DateTime? lastSeen;
   bool welcome=false,fetching=false;
+  String? hint;
   int edits=0;
   String cloudMessage='';
   bool ready=false,failed=false,writing=false,collapsed=false,reverse=false;
@@ -90,6 +93,12 @@ class _HomeState extends State<Home> {
   void dispose(){timer?.cancel();poll?.cancel();debounce?.cancel();lifecycle?.dispose();draft.dispose();focus.dispose();super.dispose();}
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> load()async{
+    if(widget.preview){
+      db=exampleDiary(day);
+      ready=true;
+      sync(reset:true);
+      return;
+    }
     try{
       db=await Diary.load();
       if(!mounted)return;
@@ -109,6 +118,10 @@ class _HomeState extends State<Home> {
     ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(s)));
   }
   Future<bool> change(VoidCallback edit,{bool localOnly=false})async{
+    if(widget.preview){
+      update(edit);
+      return true;
+    }
     if(writing){toast('저장 중이에요. 잠시 후 다시 시도해 주세요.');return false;}
     writing=true;
     final before=db.encode();
@@ -130,6 +143,7 @@ class _HomeState extends State<Home> {
   void go(String target,[DateTime? date]){
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
     update((){
+      hint=null;
       view=target;
       if(date!=null)day=date;
       if(isChannel)channel=view;
@@ -140,7 +154,7 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context){
-    if(welcome)return Welcome(create:createDiary);
+    if(welcome)return Home(preview:true,onCreate:createDiary);
     if(!ready)return Scaffold(body:Center(child:failed?Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('기록을 열지 못했어요. 저장 권한을 확인해 주세요.'),
       TextButton(onPressed:(){update(()=>failed=false);load();},child:const Text('다시 시도'))
@@ -151,12 +165,14 @@ class _HomeState extends State<Home> {
     return CallbackShortcuts(bindings:{
       const SingleActivator(LogicalKeyboardKey.keyK,control:true):search,
       const SingleActivator(LogicalKeyboardKey.keyK,meta:true):search
-    },child:Focus(autofocus:true,child:Scaffold(key:scaffold,
+    },child:Focus(autofocus:true,child:Scaffold(key:scaffold,resizeToAvoidBottomInset:!widget.preview,
       drawer:small?Drawer(width:264,child:SafeArea(child:sidebar())):null,
       body:SafeArea(child:Row(children:[
         if(side)...[SizedBox(width:wide?236:205,child:sidebar()),const VerticalDivider(width:1,color:line)],
         Expanded(child:Column(children:[
           toolbar(),const Divider(),
+          if(widget.preview&&small)mobileMenu(),
+          if(widget.preview)guide(),
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
               constraints:const BoxConstraints(maxWidth:1060),child:Padding(
@@ -164,7 +180,12 @@ class _HomeState extends State<Home> {
               child:Column(children:[
                 Expanded(child:KeyedSubtree(key:ValueKey('$view-${day.key}-$query-$mode'),
                   child:planner?plan():timeline())),
-                if(view=='day'||view=='all'||isChannel)composer()
+                if(view=='day'||view=='all'||isChannel)
+                  if(!widget.preview)composer()
+                  else if(MediaQuery.sizeOf(context).height>495)
+                    Semantics(button:true,label:'기록 방법',child:GestureDetector(
+                      behavior:HitTestBehavior.opaque,onTap:()=>explain('write'),
+                      child:ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:composer())))))
               ]))))),
             if(panel)...[const VerticalDivider(width:1,color:line),SizedBox(width:266,child:rightPanel())]
           ]))
@@ -226,6 +247,7 @@ class _HomeState extends State<Home> {
           onPressed:()=>go(view,today()),child:Text(mode=='week'?'이번 주':mode=='month'?'이번 달':'오늘',style:font(13))),
         icon(Icons.chevron_right,'다음',()=>step(1))
       ],
+      if(!widget.preview&&!simple)icon(Icons.help_outline_rounded,'기능 둘러보기',replayTour),
       icon(Icons.settings_outlined,'설정',settings,ink)
     ])));
   }

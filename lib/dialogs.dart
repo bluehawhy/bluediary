@@ -25,10 +25,12 @@ extension ActionsUI on _HomeState {
     ]))??false;
 
   Future<void> search()async{
+    if(widget.preview)explain('search');
     final term=await prompt('기록 검색',initial:view=='search'?query:'',short:true,hint:'내용, 채널, 태그, 날짜 검색');
     if(term!=null){query=term;go('search');}
   }
   Future<void> newChannel()async{
+    if(widget.preview){explain('channel');return;}
     int mark=0;
     final name=await prompt('새 채널',short:true,hint:'채널 이름',extra:StatefulBuilder(builder:(_,set)=>Wrap(
       spacing:6,runSpacing:6,children:[for(int i=0;i<marks.length;i++)surface(Container(
@@ -41,6 +43,7 @@ extension ActionsUI on _HomeState {
   }
 
   Future<void> newTask({String initial='',String? date})async{
+    if(widget.preview){explain('addTask');return;}
     final target=date??day.key;
     final text=await prompt('할 일 추가',short:true,initial:initial,extra:Text(target),hint:'할 일을 입력해 주세요');
     if(text!=null && await change(()=>db.tasks.add({'id':uid(),'text':text,'day':target,'done':false})))toast('할 일을 추가했어요.');
@@ -154,6 +157,7 @@ extension ActionsUI on _HomeState {
   }
 
   Future<void> settings()async{
+    if(widget.preview){await previewSettings();return;}
     final p=Json.from(prefs);
     String name=db.data['name'];
     final action=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(inner,set){
@@ -181,7 +185,10 @@ extension ActionsUI on _HomeState {
                   TextButton(onPressed:()=>Navigator.pop(ctx,'logout'),child:const Text('연결 해제'))]
               ])
             ])),
-          gap(21),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,decoration:const InputDecoration(labelText:'다이어리 이름')),
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.help_outline_rounded,color:blue),
+            title:Text('기능 둘러보기',style:font(15)),trailing:const Icon(Icons.chevron_right),
+            onTap:()=>Navigator.pop(ctx,'tour')),
+          gap(12),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,decoration:const InputDecoration(labelText:'다이어리 이름')),
           head('처음 열 화면'),options('home',views),head('한 주의 시작'),options('firstDay',{0:'일요일',1:'월요일'}),
           gap(12),const Divider(),head('날씨'),
           ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.location_on_outlined,color:blue),
@@ -202,6 +209,7 @@ extension ActionsUI on _HomeState {
         ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
           FilledButton(onPressed:()=>Navigator.pop(ctx,'save'),child:const Text('설정 저장'))]);
     }));
+    if(action=='tour'){await replayTour();return;}
     if(action=='link'){await connectEmail();return;}
     if(action=='sync'){await pull(manual:true);return;}
     if(action=='logout'){await disconnect();return;}
