@@ -25,12 +25,11 @@ extension ActionsUI on _HomeState {
     ]))??false;
 
   Future<void> search()async{
-    if(widget.preview)explain('search');
     final term=await prompt('기록 검색',initial:view=='search'?query:'',short:true,hint:'내용, 채널, 태그, 날짜 검색');
     if(term!=null){query=term;go('search');}
   }
   Future<void> newChannel()async{
-    if(widget.preview){explain('channel');return;}
+    if(widget.preview)return;
     int mark=0;
     final name=await prompt('새 채널',short:true,hint:'채널 이름',extra:StatefulBuilder(builder:(_,set)=>Wrap(
       spacing:6,runSpacing:6,children:[for(int i=0;i<marks.length;i++)surface(Container(
@@ -43,15 +42,17 @@ extension ActionsUI on _HomeState {
   }
 
   Future<void> newTask({String initial='',String? date})async{
-    if(widget.preview){explain('addTask');return;}
+    if(widget.preview)return;
     final target=date??day.key;
     final text=await prompt('할 일 추가',short:true,initial:initial,extra:Text(target),hint:'할 일을 입력해 주세요');
     if(text!=null && await change(()=>db.tasks.add({'id':uid(),'text':text,'day':target,'done':false})))toast('할 일을 추가했어요.');
   }
+  Future<bool> toggleTask(Json t)=>change(()=>t['done']=!t['done']);
+
   Widget taskRow(Json t,{bool details=false})=>Row(children:[
-    Checkbox(visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
-      value:t['done'],onChanged:(v)=>change(()=>t['done']=v!)),
-    Expanded(child:GestureDetector(onTap:()=>change(()=>t['done']=!t['done']),
+    tourTarget(details&&t['id']=='sample1'?'check':'',Checkbox(visualDensity:VisualDensity.compact,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5)),
+      value:t['done'],onChanged:(_)=>toggleTask(t))),
+    Expanded(child:GestureDetector(onTap:()=>toggleTask(t),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if(details)Text(t['day'],style:font(12,muted)),
         Text(t['text'],style:font(14,t['done']?muted:ink,FontWeight.w500)

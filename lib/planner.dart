@@ -98,7 +98,7 @@ extension Planner on _HomeState {
         final tone=ch==null?blue:hues[ch['color']];
         final photos=entries.where(hasPhoto);
         final bg=!inMonth?const Color(0xfffbfcfe):ch==null?tint:Color.alphaBlend(tone.withOpacity(.085),Colors.white);
-        return Padding(padding:EdgeInsets.all(narrow?1.5:3),child:surface(Container(
+        return Padding(padding:EdgeInsets.all(narrow?1.5:3),child:tourTarget(selected?'date':'',surface(Container(
           padding:EdgeInsets.all(narrow?2:5),decoration:box(Colors.transparent,12,selected?blue:line.withOpacity(.6)),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Row(mainAxisAlignment:narrow?MainAxisAlignment.center:MainAxisAlignment.start,children:[
@@ -116,7 +116,7 @@ extension Planner on _HomeState {
                 if(narrow&&entries.length>1)Center(child:Text('+${entries.length-1}',style:font(10,tone)))
               ]
             ]else if(inMonth&&db.jobs(d).isNotEmpty)Center(child:sticker(6,18))
-          ])),()=>choose(d),bg:bg));
+          ])),()=>choose(d),bg:bg)));
       }
       return Column(children:[
         Row(children:[for(int i=0;i<7;i++)Expanded(child:Center(child:Text(weekdays[(offset+i)%7],style:font(mini?12:14,dowColor((offset+i)%7)))))]),
@@ -148,7 +148,7 @@ extension Planner on _HomeState {
       cover(),gap(7),Row(children:[
         TextButton.icon(icon:sticker(view=='week'?2:3,23),label:Text('${views[view]} 메모 ${note.isEmpty?'쓰기':'수정'}',style:font(14)),
           onPressed:()async{
-            if(widget.preview){explain('memo');return;}
+            if(widget.preview)return;
             final value=await prompt('${views[view]} 메모',initial:note,allowEmpty:true);
             if(value!=null)change((){if(value.isEmpty){db.notes.remove(key);}else{db.notes[key]=value;}});
           }),

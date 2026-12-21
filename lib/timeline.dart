@@ -21,6 +21,8 @@ extension Timeline on _HomeState {
       icon:const Icon(Icons.swap_vert,size:17,color:muted),label:Text((view=='day')!=reverse?'오래된 순':'최신순',style:font(13,muted)))
   ]);
 
+  Future<bool> toggleBookmark(Json e)=>change(()=>e['saved']=e['saved']!=true);
+
   Widget entry(Json e){
     final ch=db.channel(e['ch']);
     final saved=e['saved']==true;
@@ -35,7 +37,8 @@ extension Timeline on _HomeState {
               Flexible(child:Text(ch['name'],style:font(16,ink,FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)),
               gap(10),Text(clock(e['time']),style:font(12,muted,FontWeight.w400))
             ])),
-            icon(saved?Icons.bookmark_rounded:Icons.bookmark_border_rounded,'북마크',()=>change(()=>e['saved']=!saved),saved?blue:muted),
+            tourTarget(e['id']=='tour-entry'?'bookmark':'',
+              icon(saved?Icons.bookmark_rounded:Icons.bookmark_border_rounded,'북마크',()=>toggleBookmark(e),saved?blue:muted)),
             PopupMenuButton<String>(tooltip:'기록 메뉴',icon:const Icon(Icons.more_horiz,color:muted),
               onSelected:(action)=>entryAction(action,e),itemBuilder:(_)=>[
                 for(final s in ['댓글','할 일에 추가','복사','수정','삭제'])PopupMenuItem(value:s,child:Text(s))
@@ -58,7 +61,7 @@ extension Timeline on _HomeState {
     ])));
 
   Future<void> entryAction(String action,Json e)async{
-    if(widget.preview){explain('entry');return;}
+    if(widget.preview)return;
     switch(action){
       case '댓글':
         final value=await prompt('댓글',extra:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -139,9 +142,11 @@ extension Timeline on _HomeState {
     final text=draft.text.trim(),photo=attachment;
     if(writing||(text.isEmpty&&photo.isEmpty))return;
     final entry=<String,dynamic>{'id':uid(),'day':day.key,'ch':channel,'time':stamp(),'text':text,'photo':photo,'replies':<Json>[]};
+    if(widget.preview)entry.addAll({'id':'tour-entry','time':'07:00'});
     if(await change(()=>db.entries.add(entry)) && mounted){
       if(draft.text.trim()==text)draft.clear();
       if(attachment==photo)update(()=>attachment='');
+      if(widget.preview)return;
       focus.requestFocus();
       toast('${entry['day']}에 기록했어요.');
     }
@@ -194,9 +199,9 @@ extension Timeline on _HomeState {
             onSelected:insert,itemBuilder:(_)=>[for(final f in [...faces,'☕','🌴','❤️','✨','📷'])PopupMenuItem(value:f,child:Text(f))]),
           icon(Icons.tag,'태그',()=>insert(draft.text.isEmpty?'#':' #')),
           if(!compact)icon(Icons.check_box_outlined,'할 일 추가',()=>newTask()),
-          const Spacer(),FilledButton.icon(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:15),
+          const Spacer(),tourTarget('send',FilledButton.icon(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:15),
             shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(11))),
-            onPressed:send,icon:const Icon(Icons.send_rounded,size:16),label:const Text('기록하기'))
+            onPressed:send,icon:const Icon(Icons.send_rounded,size:16),label:const Text('기록하기')))
         ])
       ]));
   }

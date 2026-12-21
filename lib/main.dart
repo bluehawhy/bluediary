@@ -72,7 +72,10 @@ class _HomeState extends State<Home> {
   AppLifecycleListener? lifecycle;
   DateTime? lastSeen;
   bool welcome=false,fetching=false;
-  String? hint;
+  final tourStage=GlobalKey();
+  final tourKeys=<String,GlobalKey>{};
+  int tourIndex=0;
+  bool tourMenu=false,tourBusy=false;
   int edits=0;
   String cloudMessage='';
   bool ready=false,failed=false,writing=false,collapsed=false,reverse=false;
@@ -96,6 +99,7 @@ class _HomeState extends State<Home> {
   Future<void> load()async{
     if(widget.preview){
       db=exampleDiary(day);
+      draft.text=_tourDraft;
       ready=true;
       sync(reset:true);
       return;
@@ -144,7 +148,6 @@ class _HomeState extends State<Home> {
   void go(String target,[DateTime? date]){
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
     update((){
-      hint=null;
       view=target;
       if(date!=null)day=date;
       if(isChannel)channel=view;
@@ -167,17 +170,15 @@ class _HomeState extends State<Home> {
     final wide=MediaQuery.sizeOf(context).width>=1100;
     final side=!small&&!collapsed;
     final panel=prefs['panel'] && (wide||(!side&&!small&&MediaQuery.sizeOf(context).width>=945));
-    return CallbackShortcuts(bindings:{
+    final page=CallbackShortcuts(bindings:{
       const SingleActivator(LogicalKeyboardKey.keyK,control:true):search,
       const SingleActivator(LogicalKeyboardKey.keyK,meta:true):search
     },child:Focus(autofocus:true,child:Scaffold(key:scaffold,resizeToAvoidBottomInset:!widget.preview,
-      drawer:small?Drawer(width:264,child:SafeArea(child:sidebar())):null,
+      drawer:small&&!widget.preview?Drawer(width:264,child:SafeArea(child:sidebar())):null,
       body:SafeArea(child:Row(children:[
         if(side)...[SizedBox(width:wide?236:205,child:sidebar()),const VerticalDivider(width:1,color:line)],
         Expanded(child:Column(children:[
           toolbar(),const Divider(),
-          if(widget.preview&&small)mobileMenu(),
-          if(widget.preview)guide(),
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
               constraints:const BoxConstraints(maxWidth:1060),child:Padding(
@@ -186,29 +187,33 @@ class _HomeState extends State<Home> {
                 Expanded(child:KeyedSubtree(key:ValueKey('$view-${day.key}-$query-$mode'),
                   child:planner?plan():timeline())),
                 if(view=='day'||view=='all'||isChannel)
-                  if(!widget.preview)composer()
-                  else if(MediaQuery.sizeOf(context).height>495)
-                    Semantics(button:true,label:'기록 방법',child:GestureDetector(
-                      behavior:HitTestBehavior.opaque,onTap:()=>explain('write'),
-                      child:ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:composer())))))
+                  if(!widget.preview||MediaQuery.sizeOf(context).height>495||tourIndex==0)
+                    composer()
               ]))))),
             if(panel)...[const VerticalDivider(width:1,color:line),SizedBox(width:266,child:rightPanel())]
           ]))
         ]))
       ])))));
+    return widget.preview?tourPage(page):page;
   }
 
   Widget sidebar(){
     Widget item(String id,String label,Widget img){
       final selected=view==id||(id=='day'&&planner);
       final count=db.tasks.where((t)=>!t['done']).length;
-      return Padding(padding:const EdgeInsets.only(bottom:3),child:surface(Padding(
+      return Padding(padding:const EdgeInsets.only(bottom:3),child:tourTarget(id,surface(Padding(
         padding:const EdgeInsets.symmetric(horizontal:12,vertical:9),child:Row(children:[
           img,gap(11),Expanded(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
             style:font(15,selected?blue:ink,selected?FontWeight.w700:FontWeight.w500))),
           if(id=='todos'&&count>0)Text('$count',style:font(13,blue))
-        ])),()=>go(id),bg:selected?active:tint));
+        ])),()=>go(id),bg:selected?active:tint)));
     }
+    final items=<Widget>[
+      for(final n in nav.entries)item(n.key,n.value.$2,sticker(n.value.$1,27)),
+      gap(13),const Divider(),gap(6),
+      Row(children:[gap(12),Text('채널',style:font(13,muted)),const Spacer(),icon(Icons.add,'새 채널',newChannel)]),
+      for(final c in db.channels)item(c['id'],c['name'],badge(c,27))
+    ];
     return ColoredBox(color:tint,child:Padding(padding:const EdgeInsets.symmetric(horizontal:14),
       child:Column(children:[
         SizedBox(height:82,child:Row(children:[gap(4),Image.asset('dist/palm-diary.webp',width:45),
@@ -216,12 +221,8 @@ class _HomeState extends State<Home> {
         surface(Container(decoration:box(Colors.transparent,12,line),padding:const EdgeInsets.all(11),child:Row(
           children:[const Icon(Icons.search,size:19,color:muted),gap(7),Text('기록 검색',style:font(14,muted)),
             const Spacer(),if(!small)Text('Ctrl K',style:font(12,muted))])),search),
-        gap(16),Expanded(child:ListView(padding:EdgeInsets.zero,children:[
-          for(final n in nav.entries)item(n.key,n.value.$2,sticker(n.value.$1,27)),
-          gap(13),const Divider(),gap(6),
-          Row(children:[gap(12),Text('채널',style:font(13,muted)),const Spacer(),icon(Icons.add,'새 채널',newChannel)]),
-          for(final c in db.channels)item(c['id'],c['name'],badge(c,27))
-        ])),const Divider(),ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+        gap(16),Expanded(child:widget.preview?SingleChildScrollView(child:Column(children:items))
+          :ListView(padding:EdgeInsets.zero,children:items)),const Divider(),ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
           leading:sticker(14,35),title:Text(db.data['name'],maxLines:1,overflow:TextOverflow.ellipsis,style:font(14)),
           trailing:const Icon(Icons.settings_outlined,color:muted,size:19),onTap:settings)
       ])));
@@ -231,19 +232,19 @@ class _HomeState extends State<Home> {
     final tiny=MediaQuery.sizeOf(context).width<400;
     final simple=MediaQuery.sizeOf(context).width<960;
     return Padding(padding:EdgeInsets.symmetric(horizontal:small?3:14),child:SizedBox(height:small?56:66,child:Row(children:[
-      icon(small?Icons.menu_rounded:Icons.view_sidebar_outlined,'메뉴',(){
+      tourTarget('menu',icon(small?Icons.menu_rounded:Icons.view_sidebar_outlined,'메뉴',(){
         if(small){scaffold.currentState!.openDrawer();}else{update(()=>collapsed=!collapsed);}
-      }),
+      })),
       if(!simple || !views.containsKey(view))...[
         gap(7),ConstrainedBox(constraints:BoxConstraints(maxWidth:small?100:230),
           child:Text(title,style:font(19,ink,FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis)),
         gap(small?3:18)
       ],
       if(views.containsKey(view))Container(padding:const EdgeInsets.all(3),decoration:box(tint),child:Row(children:[
-        for(final v in views.entries)surface(Padding(padding:EdgeInsets.symmetric(horizontal:tiny?5:small?7:12,vertical:7),
+        for(final v in views.entries)tourTarget(v.key,surface(Padding(padding:EdgeInsets.symmetric(horizontal:tiny?5:small?7:12,vertical:7),
           child:Row(children:[if(!simple)...[sticker(views.keys.toList().indexOf(v.key)+1,21),gap(5)],
             Text(v.value,style:font(small?13:14,view==v.key?blue:muted))])),
-            ()=>go(v.key),bg:view==v.key?Colors.white:tint,radius:9)
+            ()=>go(v.key),bg:view==v.key?Colors.white:tint,radius:9))
       ])),
       const Spacer(),
       if(views.containsKey(view)||view=='review')...[
@@ -253,7 +254,7 @@ class _HomeState extends State<Home> {
         icon(Icons.chevron_right,'다음',()=>step(1))
       ],
       if(!widget.preview&&!simple)icon(Icons.help_outline_rounded,'기능 둘러보기',replayTour),
-      icon(Icons.settings_outlined,'설정',settings,ink)
+      tourTarget('settings',icon(Icons.settings_outlined,'설정',settings,ink))
     ])));
   }
 }

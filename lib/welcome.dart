@@ -34,28 +34,24 @@ Diary exampleDiary(DateTime day) {
   return sample;
 }
 
-const tourHints = <String,(int,String,String)>{
-  'day':(1,'다이어리','아래 입력창에서 채널을 고르고 글과 사진을 남겨요. 위쪽 주간·월간 탭도 눌러 보세요.'),
-  'week':(2,'주간 다이어리','한 주의 기록과 할 일을 날짜별로 살펴봐요. 요일을 누르면 그날의 일기가 열려요.'),
-  'month':(3,'월간 다이어리','사진과 기분으로 한 달을 돌아봐요. 날짜를 눌러 일기를 열거나 월간 메모에 계획을 남겨요.'),
-  'all':(4,'전체 기록','모든 채널의 글을 날짜순으로 모아 봐요. 날짜를 누르면 그날의 다이어리로 이동해요.'),
-  'saved':(5,'북마크','다시 읽고 싶은 글 오른쪽의 책갈피를 누르면 여기에 모여요. 다시 누르면 목록에서 빠져요.'),
-  'todos':(6,'할 일','마친 일에 체크해 보세요. 일간 화면에서도 그날의 할 일과 진행률이 함께 바뀌어요.'),
-  'review':(7,'돌아보기','일간·주간·월간을 바꿔 보세요. 기분과 완료한 일, 채널별로 기억에 남는 글을 모아 볼 수 있어요.'),
-  'search':(10,'기록 검색','날짜, 채널 이름, 본문, 댓글과 태그를 검색해요. 예시 글에서 ‘산책’을 찾아보세요.'),
-  'channel':(13,'채널','일상, 업무처럼 주제별로 기록을 나눠요. 채널 옆의 + 버튼으로 나만의 주제를 추가할 수 있어요.'),
-  'write':(1,'기록하기','채널에 글과 사진을 남기고 #태그를 달 수 있어요. 둘러볼 때는 예시만 보여요.'),
-  'entry':(5,'기록 메뉴','글에 댓글을 달거나 할 일로 옮기고, 내용을 수정하거나 삭제할 수 있어요.'),
-  'memo':(2,'기간 메모','한 주나 한 달의 계획을 적으면 달력 위에 표시돼요. 날짜별 일기와 따로 보관해요.'),
-  'addTask':(6,'할 일 추가','날짜별로 할 일을 적고 완료하면 체크해요. 지금은 예시 할 일에 체크해 보세요.'),
-};
+const _tourDraft='오늘도 한 걸음씩 🌿';
+typedef _Step = ({String screen,String target,String title,String hint});
+const _steps=<_Step>[
+  (screen:'day',target:'send',title:'첫 기록을 남겨 볼까요?',hint:'기록하기를 눌러 준비된 글을 올려 보세요. 연습한 내용은 내 다이어리에 남지 않아요.'),
+  (screen:'day',target:'bookmark',title:'다시 읽고 싶은 글',hint:'방금 쓴 글의 책갈피를 눌러 보세요. 북마크에 모아 두면 언제든 다시 찾을 수 있어요.'),
+  (screen:'day',target:'week',title:'한 주를 한눈에',hint:'책갈피가 파랗게 바뀌었어요. 이제 주간을 눌러 요일별 기록과 할 일을 확인해 보세요.'),
+  (screen:'week',target:'month',title:'한 달의 사진과 기분',hint:'월간을 눌러 보세요. 기록한 날마다 사진이나 채널 아이콘이 달력에 표시돼요.'),
+  (screen:'month',target:'date',title:'달력에서 하루 열기',hint:'강조된 날짜를 눌러 오늘의 기록으로 돌아가 보세요.'),
+  (screen:'day',target:'saved',title:'저장한 글 찾기',hint:'북마크를 눌러 아까 책갈피를 꽂은 글을 찾아보세요.'),
+  (screen:'saved',target:'todos',title:'오늘 할 일 확인하기',hint:'할 일을 눌러 목록을 열어 보세요. 메뉴 옆 숫자는 아직 마치지 않은 일의 개수예요.'),
+  (screen:'todos',target:'check',title:'끝낸 일에 체크하기',hint:'‘주간 계획 정리하기’ 앞의 네모를 누르면 남은 할 일이 하나 줄어요.'),
+  (screen:'todos',target:'review',title:'이번 주 돌아보기',hint:'돌아보기를 눌러 기분과 완료한 일, 채널별로 모은 기록을 확인해 보세요.'),
+  (screen:'review',target:'settings',title:'내 다이어리 설정하기',hint:'톱니바퀴를 눌러 이메일 동기화, 한 주의 시작 요일과 날씨 위치 설정을 살펴보세요.'),
+  (screen:'review',target:'done',title:'연습을 마쳤어요',hint:'이름을 지으면 예시가 없는 빈 다이어리가 열려요.'),
+];
+
 
 extension Tour on _HomeState {
-  void explain(String topic) {
-    if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
-    update(()=>hint=topic);
-  }
-
   Future<void> replayTour() async {
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -89,55 +85,76 @@ extension Tour on _HomeState {
     if(ok){Navigator.of(context).pop();}else{update(()=>writing=false);}
   }
 
-  Widget guide(){
-    final topic=hint??(isChannel?'channel':view);
-    final tip=tourHints[topic]??tourHints['day']!;
-    final label=topic=='channel'&&isChannel?'$title 채널':tip.$2;
-    final narrow=MediaQuery.sizeOf(context).width<600;
-    final compact=MediaQuery.sizeOf(context).height<550;
-    final instruction=small?'메뉴를 눌러 보세요':'왼쪽 메뉴를 눌러 보세요';
-    final action=FilledButton(onPressed:writing?null:finishTour,
-      style:FilledButton.styleFrom(padding:EdgeInsets.symmetric(horizontal:narrow?12:18),
-        minimumSize:const Size(0,38),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
-      child:Text(widget.onCreate==null?'둘러보기 끝내기':'시작하기',style:font(narrow?13:14,Colors.white)));
-    final copy=Semantics(liveRegion:true,child:AnimatedSwitcher(duration:const Duration(milliseconds:160),
-      child:Align(key:ValueKey('$topic-$label'),alignment:Alignment.centerLeft,child:Text.rich(
-        TextSpan(children:[
-          TextSpan(text:'$label  ',style:font(narrow?13:14,blue,FontWeight.w800)),
-          TextSpan(text:tip.$3,style:font(narrow?13:14,ink,FontWeight.w500))
-        ],style:const TextStyle(height:1.5))))));
-    return Container(width:double.infinity,
-      padding:EdgeInsets.symmetric(horizontal:small?14:24,vertical:compact?5:10),
-      decoration:const BoxDecoration(color:Color(0xffeff6ff),border:Border(bottom:BorderSide(color:Color(0xffd6e7ff)))),
-      child:Row(children:[
-        if(!narrow)...[sticker(tip.$1,38),gap(13)],
-        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-          if(!compact||narrow||widget.onCreate!=null)Row(children:[
-            if(widget.onCreate==null)Text('둘러보기',style:font(12,blue,FontWeight.w800))
-            else TextButton.icon(
-              style:TextButton.styleFrom(padding:const EdgeInsets.only(right:6),
-                minimumSize:const Size(0,30),tapTargetSize:MaterialTapTargetSize.shrinkWrap),
-              onPressed:writing?null:()=>Navigator.of(context).pop(),
-              icon:const Icon(Icons.arrow_back_rounded,size:16),label:const Text('처음으로')),
-            gap(8),
-            Expanded(child:Text(instruction,style:font(12,muted),overflow:TextOverflow.ellipsis)),
-            if(narrow)action
-          ]),
-          if(!compact)gap(3),copy,
-        ])),
-        if(!narrow)...[gap(16),action]
-      ]));
+  _Step get currentStep=>_steps[tourIndex];
+  bool get needsDrawer=>small&&nav.containsKey(currentStep.target);
+  bool get openMenuStep=>needsDrawer&&!tourMenu;
+  String get targetId=>openMenuStep?'menu':currentStep.target;
+
+  GlobalKey get tourAnchor=>tourKeys.putIfAbsent(targetId,()=>GlobalKey());
+
+  Widget tourTarget(String id,Widget child){
+    if(!widget.preview||id.isEmpty||id!=targetId)return child;
+    return KeyedSubtree(key:tourAnchor,child:child);
   }
 
-  Widget mobileMenu(){
-    return SizedBox(height:43,child:ListView(scrollDirection:Axis.horizontal,
-      padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),children:[
-        for(final item in nav.entries)Padding(padding:const EdgeInsets.only(right:5),child:surface(
-          Padding(padding:const EdgeInsets.symmetric(horizontal:9),child:Row(children:[
-            sticker(item.value.$1,19),gap(4),Text(item.value.$2,style:font(13,ink))])),
-          ()=>go(item.key),bg:view==item.key||(item.key=='day'&&planner)?active:Colors.white))
-      ]));
+  Future<void> activateTarget()async{
+    if(tourBusy||writing)return;
+    if(openMenuStep){update(()=>tourMenu=true);return;}
+    tourBusy=true;
+    try{
+      switch(currentStep.target){
+        case 'send': await send();
+        case 'bookmark': await toggleBookmark(db.entries.firstWhere((e)=>e['id']=='tour-entry'));
+        case 'date': go('day',day);
+        case 'check': await toggleTask(db.tasks.firstWhere((t)=>t['id']=='sample1'));
+        case 'settings': await previewSettings();
+        case 'done': return;
+        default: go(currentStep.target);
+      }
+      update((){tourMenu=false;tourIndex++;});
+    }finally{tourBusy=false;}
   }
+
+  void previousStep(){
+    if(tourBusy||writing)return;
+    if(needsDrawer&&tourMenu){update(()=>tourMenu=false);return;}
+    if(tourIndex==0)return;
+    // Undo example edits so the highlighted action can be repeated.
+    update((){
+      tourIndex--;
+      tourMenu=false;
+      switch(currentStep.target){
+        case 'send':
+          db.entries.removeWhere((e)=>e['id']=='tour-entry');
+          draft.text=_tourDraft;
+        case 'bookmark': db.entries.firstWhere((e)=>e['id']=='tour-entry')['saved']=false;
+        case 'check': db.tasks.firstWhere((t)=>t['id']=='sample1')['done']=false;
+      }
+    });
+    go(currentStep.screen);
+  }
+
+  Widget tourPage(Widget page){
+    final target=targetId;
+    final done=target=='done';
+    final replay=widget.onCreate==null;
+    final message=openMenuStep?'왼쪽 위 메뉴를 눌러 ${nav[currentStep.target]!.$2} 항목을 찾아보세요.'
+      :done&&replay?'연습한 내용은 사라지고 원래 다이어리로 돌아가요.':currentStep.hint;
+    return Material(child:Stack(key:tourStage,fit:StackFit.expand,children:[
+      ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:page))),
+      if(needsDrawer&&tourMenu)...[
+        const ColoredBox(color:Color(0x550e203a)),
+        Align(alignment:Alignment.centerLeft,child:ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(
+          child:Drawer(width:min(264.0,MediaQuery.sizeOf(context).width*.82),child:SafeArea(child:sidebar()))))))
+      ],
+      _Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
+        index:tourIndex,done:done,replay:replay,busy:writing,
+        title:openMenuStep?'메뉴 열기':currentStep.title,message:message,
+        onTap:activateTarget,onBack:previousStep,onFinish:finishTour,
+        onExit:()=>Navigator.of(context).pop())
+    ]));
+  }
+
 
   Future<void> previewSettings()async{
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
@@ -154,3 +171,173 @@ extension Tour on _HomeState {
       ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))]));
   }
 }
+
+class _Spotlight extends StatefulWidget {
+  final GlobalKey stage,anchor;
+  final int index;
+  final String title,message;
+  final bool replay,done,busy;
+  final VoidCallback onTap,onBack,onFinish,onExit;
+
+  const _Spotlight({super.key,required this.stage,required this.anchor,required this.index,
+    required this.title,required this.message,required this.replay,required this.done,
+    required this.busy,required this.onTap,required this.onBack,required this.onFinish,required this.onExit});
+  @override
+  State<_Spotlight> createState()=>_SpotlightState();
+}
+
+class _SpotlightState extends State<_Spotlight> {
+  Rect? target;
+  bool scheduled=false;
+  int attempts=0;
+
+  // Read actual button bounds after layout, including scroll and safe-area offsets.
+  void measure(){
+    if(scheduled||widget.done)return;
+    scheduled=true;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted)return;
+      scheduled=false;
+      final ctx=widget.anchor.currentContext;
+      final stage=widget.stage.currentContext?.findRenderObject();
+      final control=ctx?.findRenderObject();
+      if(stage is! RenderBox||control is! RenderBox||!control.attached||!control.hasSize){
+        if(attempts<3)setState(()=>attempts++);
+        return;
+      }
+      final scrollable=Scrollable.maybeOf(ctx!);
+      if(scrollable!=null){
+        final offset=scrollable.position.pixels;
+        scrollable.position.ensureVisible(control,alignment:.45);
+        if((offset-scrollable.position.pixels).abs()>.5){
+          setState(()=>target=null);
+          return;
+        }
+      }
+      final rect=(control.localToGlobal(Offset.zero,ancestor:stage)&control.size)
+        .inflate(5).intersect(Offset.zero&stage.size);
+      if(rect!=target)setState(()=>target=rect);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context){
+    final padding=MediaQuery.paddingOf(context);
+    return LayoutBuilder(builder:(_,constraints){
+      measure();
+      final rect=target;
+      return Stack(fit:StackFit.expand,children:[
+        const ModalBarrier(dismissible:false,color:Colors.transparent),
+        IgnorePointer(child:CustomPaint(painter:_SpotlightPaint(rect))),
+        if(rect!=null)Positioned.fromRect(rect:rect,child:Semantics(
+          button:true,label:widget.title,hint:widget.message,child:Material(
+            type:MaterialType.transparency,child:InkWell(autofocus:true,
+              borderRadius:BorderRadius.circular(13),onTap:widget.onTap)))),
+        if(rect!=null||widget.done||attempts>=3)
+          CustomSingleChildLayout(delegate:_HintPosition(rect,padding),child:card(rect==null))
+      ]);
+    });
+  }
+
+  Widget card(bool missing){
+    final last=widget.done;
+    final exitLabel=widget.replay?'끝내기':'처음으로';
+    final total=_steps.length-1;
+    final secondary=TextButton.styleFrom(foregroundColor:muted,
+      padding:const EdgeInsets.symmetric(horizontal:7),minimumSize:const Size(42,38),
+      tapTargetSize:MaterialTapTargetSize.shrinkWrap);
+    return Material(color:Colors.white,elevation:10,shadowColor:const Color(0x660d264a),
+      borderRadius:BorderRadius.circular(19),clipBehavior:Clip.antiAlias,
+      child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,17,18,12),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(!last)...[
+            Row(children:[
+              Expanded(child:Row(children:[for(int i=0;i<total;i++)Expanded(child:Container(
+                height:4,margin:const EdgeInsets.only(right:4),decoration:box(i<=widget.index?blue:line,4)))])),
+              gap(9),Text('${widget.index+1} / $total',style:font(12,blue,FontWeight.w700))
+            ]),gap(11)
+          ]else ...[Align(child:sticker(14,46)),gap(12)],
+          Semantics(liveRegion:true,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Text(widget.title,textAlign:last?TextAlign.center:TextAlign.left,style:font(18,ink,FontWeight.w800)),
+            gap(5),Text(widget.message,textAlign:last?TextAlign.center:TextAlign.left,
+              style:font(14,const Color(0xff485f7c),FontWeight.w500).copyWith(height:1.5))
+          ])),
+          gap(12),
+          if(last)FilledButton(onPressed:widget.busy?null:widget.onFinish,
+            child:Text(widget.replay?'내 다이어리로 돌아가기':'시작하기')),
+          Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            if(widget.index>0)TextButton(style:secondary,onPressed:widget.busy?null:widget.onBack,child:const Text('이전'))
+            else if(!widget.replay)TextButton(style:secondary,onPressed:widget.onExit,child:Text(exitLabel))
+            else Text('강조된 곳을 눌러 주세요',style:font(12,blue)),
+            if(missing&&!last)TextButton(onPressed:widget.onTap,child:const Text('계속하기'))
+            else if(!last&&!widget.replay)TextButton(onPressed:widget.onFinish,child:const Text('건너뛰기'))
+            else if(!last||!widget.replay)TextButton(style:secondary,onPressed:widget.busy?null:widget.onExit,child:Text(exitLabel))
+          ])
+        ])));
+  }
+}
+
+class _HintPosition extends SingleChildLayoutDelegate {
+  final Rect? target;
+  final EdgeInsets padding;
+  const _HintPosition(this.target,this.padding);
+
+  Rect available(Size size){
+    final bounds=padding.deflateRect(Offset.zero&size).deflate(12);
+    final r=target;
+    if(r==null)return bounds;
+    final above=Rect.fromLTRB(bounds.left,bounds.top,bounds.right,r.top-16);
+    final below=Rect.fromLTRB(bounds.left,r.bottom+16,bounds.right,bounds.bottom);
+    final left=Rect.fromLTRB(bounds.left,bounds.top,r.left-16,bounds.bottom);
+    final right=Rect.fromLTRB(r.right+16,bounds.top,bounds.right,bounds.bottom);
+    if(r.width>125&&right.width>=310)return right;
+    if(below.height>=225)return below;
+    if(above.height>=225)return above;
+    if(right.width>=285)return right;
+    if(left.width>=285)return left;
+    return above.height>below.height?above:below;
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints){
+    final area=available(constraints.biggest);
+    return BoxConstraints.tightFor(width:min(318.0,max(0.0,area.width)))
+      .copyWith(maxHeight:max(0.0,area.height));
+  }
+
+  @override
+  Offset getPositionForChild(Size size,Size childSize){
+    final area=available(size);
+    final r=target;
+    final center=r?.center??area.center;
+    final x=r!=null&&area.left>r.right?area.left:r!=null&&area.right<r.left?area.right-childSize.width:center.dx-childSize.width/2;
+    final y=r!=null&&area.top>r.bottom?area.top:r!=null&&area.bottom<r.top?area.bottom-childSize.height:center.dy-childSize.height/2;
+    return Offset(x.clamp(area.left,max(area.left,area.right-childSize.width)).toDouble(),
+      y.clamp(area.top,max(area.top,area.bottom-childSize.height)).toDouble());
+  }
+  @override
+  bool shouldRelayout(_HintPosition old)=>target!=old.target||padding!=old.padding;
+}
+
+class _SpotlightPaint extends CustomPainter {
+  final Rect? target;
+  const _SpotlightPaint(this.target);
+
+  @override
+  void paint(Canvas canvas,Size size){
+    final mask=Path()..fillType=PathFillType.evenOdd..addRect(Offset.zero&size);
+    final r=target;
+    final hole=r==null?null:RRect.fromRectAndRadius(r,const Radius.circular(13));
+    if(hole!=null)mask.addRRect(hole);
+    canvas.drawPath(mask,Paint()..color=const Color(0x9410223e));
+    if(hole==null)return;
+    canvas.drawRRect(hole,Paint()..color=const Color(0x262a91ff));
+    final edge=Paint()..style=PaintingStyle.stroke;
+    canvas.drawRRect(hole.inflate(4),edge..strokeWidth=7..color=const Color(0x5067bcff));
+    canvas.drawRRect(hole,edge..strokeWidth=3..color=Colors.white);
+    canvas.drawRRect(hole.deflate(2),edge..strokeWidth=2..color=blue);
+  }
+  @override
+  bool shouldRepaint(_SpotlightPaint old)=>target!=old.target;
+}
+
