@@ -34,6 +34,10 @@ Diary exampleDiary(DateTime day) {
   return sample;
 }
 
+const _dialogFill=Color(0xeaf8fcff);
+const _dialogShape=RoundedRectangleBorder(
+  borderRadius:BorderRadius.all(Radius.circular(22)),
+  side:BorderSide(color:Color(0x802478ed)));
 const _tourDraft='오늘도 한 걸음씩 🌿';
 typedef _Step = ({String screen,String target,String title,String hint});
 const _steps=<_Step>[
@@ -64,10 +68,11 @@ extension Tour on _HomeState {
     final create=widget.onCreate;
     if(create==null){Navigator.of(context).pop();return;}
     String name='';
-    final chosen=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(
+    final chosen=await showDialog<String>(context:context,barrierColor:Colors.transparent,builder:(ctx)=>StatefulBuilder(
       builder:(_,set){
         void submit(){if(name.trim().isNotEmpty)Navigator.pop(ctx,name.trim());}
-        return AlertDialog(scrollable:true,insetPadding:const EdgeInsets.all(18),
+        return AlertDialog(scrollable:true,backgroundColor:_dialogFill,shape:_dialogShape,
+          elevation:12,shadowColor:const Color(0x55214470),insetPadding:const EdgeInsets.all(18),
           title:Row(children:[sticker(14,36),gap(10),Expanded(child:Text('다이어리 이름을 지어 주세요',style:font(19)))]),
           content:SizedBox(width:370,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('예시 글과 할 일은 사라지고 빈 다이어리로 시작해요.',style:font(14,muted)),
@@ -148,11 +153,10 @@ extension Tour on _HomeState {
     return Material(child:Stack(key:tourStage,fit:StackFit.expand,children:[
       ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:page))),
       if(needsDrawer&&tourMenu)...[
-        const ColoredBox(color:Color(0x550e203a)),
         Align(alignment:Alignment.centerLeft,child:ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(
           child:Drawer(width:min(264.0,MediaQuery.sizeOf(context).width*.82),child:SafeArea(child:sidebar()))))))
       ],
-      _Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
+      if(ModalRoute.isCurrentOf(context)!=false)_Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
         index:tourIndex,done:done,replay:replay,busy:writing,
         menu:openMenuStep,title:openMenuStep?menuTitle:currentStep.title,message:message,
         onTap:activateTarget,onBack:previousStep,onFinish:finishTour,
@@ -163,7 +167,9 @@ extension Tour on _HomeState {
 
   Future<void> previewSettings()async{
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
-    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(scrollable:true,
+    await showDialog<void>(context:context,barrierColor:Colors.transparent,builder:(ctx)=>AlertDialog(
+      scrollable:true,backgroundColor:_dialogFill,shape:_dialogShape,
+      elevation:12,shadowColor:const Color(0x55214470),
       title:Text('설정 둘러보기',style:font(20)),
       content:SizedBox(width:390,child:Column(mainAxisSize:MainAxisSize.min,children:[
         for(final item in const [
@@ -233,11 +239,18 @@ class _SpotlightState extends State<_Spotlight> {
       final rect=target;
       return Stack(fit:StackFit.expand,children:[
         const ModalBarrier(dismissible:false,color:Colors.transparent),
-        IgnorePointer(child:CustomPaint(painter:_SpotlightPaint(rect))),
         if(rect!=null)Positioned.fromRect(rect:rect,child:Semantics(
-          button:true,label:widget.title,hint:widget.message,child:Material(
-            type:MaterialType.transparency,child:InkWell(autofocus:true,
-              borderRadius:BorderRadius.circular(13),onTap:widget.onTap)))),
+          button:true,label:widget.title,hint:widget.message,child:DecoratedBox(
+            decoration:BoxDecoration(
+              color:const Color(0x352d99ff),borderRadius:BorderRadius.circular(13),
+              border:Border.all(color:const Color(0xed126df1),width:2.5),
+              boxShadow:const [
+                BoxShadow(color:Color(0xceffffff),spreadRadius:1.5,blurStyle:BlurStyle.outer),
+                BoxShadow(color:Color(0x472585ff),spreadRadius:5,blurStyle:BlurStyle.outer),
+                BoxShadow(color:Color(0x532585ff),blurRadius:16,blurStyle:BlurStyle.outer),
+              ]),
+            child:Material(type:MaterialType.transparency,child:InkWell(autofocus:true,
+              focusColor:const Color(0x100076ff),borderRadius:BorderRadius.circular(13),onTap:widget.onTap))))),
         if(rect!=null||widget.done||attempts>=3)
           CustomSingleChildLayout(delegate:_HintPosition(rect,padding,widget.menu),child:card(rect==null))
       ]);
@@ -251,9 +264,15 @@ class _SpotlightState extends State<_Spotlight> {
     final secondary=TextButton.styleFrom(foregroundColor:muted,
       padding:const EdgeInsets.symmetric(horizontal:7),minimumSize:const Size(42,38),
       tapTargetSize:MaterialTapTargetSize.shrinkWrap);
-    return Material(color:Colors.white,elevation:10,shadowColor:const Color(0x660d264a),
-      borderRadius:BorderRadius.circular(19),clipBehavior:Clip.antiAlias,
-      child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,17,18,12),
+    final radius=BorderRadius.circular(19);
+    // Limit the blur to the hint. The rest of the diary stays at full brightness.
+    return DecoratedBox(decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
+        BoxShadow(color:Color(0x3023477f),offset:Offset(0,7),blurRadius:24,blurStyle:BlurStyle.outer)
+      ]),child:ClipRRect(borderRadius:radius,child:BackdropFilter(
+        filter:ImageFilter.blur(sigmaX:5,sigmaY:5),
+        child:Material(color:const Color(0xcceef7ff),shape:RoundedRectangleBorder(
+          borderRadius:radius,side:const BorderSide(color:Color(0x882478ed))),
+          child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,17,18,12),
         child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(!last)...[
             Row(children:[
@@ -278,7 +297,7 @@ class _SpotlightState extends State<_Spotlight> {
             else if(!last&&!widget.replay)TextButton(onPressed:widget.busy?null:widget.onFinish,child:const Text('건너뛰기'))
             else if(!last||!widget.replay)TextButton(style:secondary,onPressed:widget.busy?null:widget.onExit,child:Text(exitLabel))
           ])
-        ])));
+        ]))))));
   }
 }
 
@@ -326,26 +345,3 @@ class _HintPosition extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_HintPosition old)=>target!=old.target||padding!=old.padding||menu!=old.menu;
 }
-
-class _SpotlightPaint extends CustomPainter {
-  final Rect? target;
-  const _SpotlightPaint(this.target);
-
-  @override
-  void paint(Canvas canvas,Size size){
-    final mask=Path()..fillType=PathFillType.evenOdd..addRect(Offset.zero&size);
-    final r=target;
-    final hole=r==null?null:RRect.fromRectAndRadius(r,const Radius.circular(13));
-    if(hole!=null)mask.addRRect(hole);
-    canvas.drawPath(mask,Paint()..color=const Color(0x9410223e));
-    if(hole==null)return;
-    canvas.drawRRect(hole,Paint()..color=const Color(0x262a91ff));
-    final edge=Paint()..style=PaintingStyle.stroke;
-    canvas.drawRRect(hole.inflate(4),edge..strokeWidth=7..color=const Color(0x5067bcff));
-    canvas.drawRRect(hole,edge..strokeWidth=3..color=Colors.white);
-    canvas.drawRRect(hole.deflate(2),edge..strokeWidth=2..color=blue);
-  }
-  @override
-  bool shouldRepaint(_SpotlightPaint old)=>target!=old.target;
-}
-
