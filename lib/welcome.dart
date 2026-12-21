@@ -240,15 +240,8 @@ class _SpotlightState extends State<_Spotlight> {
       return Stack(fit:StackFit.expand,children:[
         const ModalBarrier(dismissible:false,color:Colors.transparent),
         if(rect!=null)Positioned.fromRect(rect:rect,child:Semantics(
-          button:true,label:widget.title,hint:widget.message,child:DecoratedBox(
-            decoration:BoxDecoration(
-              color:const Color(0x352d99ff),borderRadius:BorderRadius.circular(13),
-              border:Border.all(color:const Color(0xed126df1),width:2.5),
-              boxShadow:const [
-                BoxShadow(color:Color(0xceffffff),spreadRadius:1.5,blurStyle:BlurStyle.outer),
-                BoxShadow(color:Color(0x472585ff),spreadRadius:5,blurStyle:BlurStyle.outer),
-                BoxShadow(color:Color(0x532585ff),blurRadius:16,blurStyle:BlurStyle.outer),
-              ]),
+          button:true,label:widget.title,hint:widget.message,child:CustomPaint(
+            painter:const _TargetFrame(),
             child:Material(type:MaterialType.transparency,child:InkWell(autofocus:true,
               focusColor:const Color(0x100076ff),borderRadius:BorderRadius.circular(13),onTap:widget.onTap))))),
         if(rect!=null||widget.done||attempts>=3)
@@ -267,7 +260,7 @@ class _SpotlightState extends State<_Spotlight> {
     final radius=BorderRadius.circular(19);
     // Limit the blur to the hint. The rest of the diary stays at full brightness.
     return DecoratedBox(decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
-        BoxShadow(color:Color(0x3023477f),offset:Offset(0,7),blurRadius:24,blurStyle:BlurStyle.outer)
+        BoxShadow(color:Color(0x3823477f),blurRadius:22,blurStyle:BlurStyle.outer)
       ]),child:ClipRRect(borderRadius:radius,child:BackdropFilter(
         filter:ImageFilter.blur(sigmaX:5,sigmaY:5),
         child:Material(color:const Color(0xcceef7ff),shape:RoundedRectangleBorder(
@@ -344,4 +337,23 @@ class _HintPosition extends SingleChildLayoutDelegate {
   }
   @override
   bool shouldRelayout(_HintPosition old)=>target!=old.target||padding!=old.padding||menu!=old.menu;
+}
+
+
+// Keep the halo outside the control so its own text and icon stay legible.
+class _TargetFrame extends CustomPainter {
+  const _TargetFrame();
+
+  @override
+  void paint(Canvas canvas,Size size){
+    final frame=RRect.fromRectAndRadius(Offset.zero&size,const Radius.circular(13));
+    canvas.drawRRect(frame,Paint()..color=const Color(0x242d99ff));
+    final edge=Paint()..style=PaintingStyle.stroke;
+    canvas.drawRRect(frame.inflate(4),edge..strokeWidth=5..color=const Color(0x452585ff));
+    canvas.drawRRect(frame.inflate(1.5),edge..strokeWidth=2..color=const Color(0xccffffff));
+    canvas.drawRRect(frame,edge..strokeWidth=2.5..color=const Color(0xed126df1));
+  }
+
+  @override
+  bool shouldRepaint(_TargetFrame old)=>false;
 }
