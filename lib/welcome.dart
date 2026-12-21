@@ -39,12 +39,12 @@ typedef _Step = ({String screen,String target,String title,String hint});
 const _steps=<_Step>[
   (screen:'day',target:'send',title:'첫 기록을 남겨 볼까요?',hint:'기록하기를 눌러 준비된 글을 올려 보세요. 연습한 내용은 내 다이어리에 남지 않아요.'),
   (screen:'day',target:'bookmark',title:'다시 읽고 싶은 글',hint:'방금 쓴 글의 책갈피를 눌러 보세요. 북마크에 모아 두면 언제든 다시 찾을 수 있어요.'),
-  (screen:'day',target:'week',title:'한 주를 한눈에',hint:'책갈피가 파랗게 바뀌었어요. 이제 주간을 눌러 요일별 기록과 할 일을 확인해 보세요.'),
+  (screen:'day',target:'week',title:'한 주를 한눈에',hint:'주간을 눌러 이번 주에 글을 남긴 날을 찾아보세요.'),
   (screen:'week',target:'month',title:'한 달의 사진과 기분',hint:'월간을 눌러 보세요. 기록한 날마다 사진이나 채널 아이콘이 달력에 표시돼요.'),
   (screen:'month',target:'date',title:'달력에서 하루 열기',hint:'오늘 날짜를 눌러 일기로 돌아가 보세요.'),
   (screen:'day',target:'saved',title:'저장한 글 찾기',hint:'북마크를 눌러 방금 저장한 글을 찾아보세요.'),
-  (screen:'saved',target:'todos',title:'오늘 할 일 확인하기',hint:'할 일을 눌러 목록을 열어 보세요. 메뉴 옆 숫자는 아직 마치지 않은 일의 개수예요.'),
-  (screen:'todos',target:'check',title:'끝낸 일에 체크하기',hint:'‘주간 계획 정리하기’ 앞의 네모를 누르면 남은 할 일이 하나 줄어요.'),
+  (screen:'saved',target:'todos',title:'오늘 할 일 확인하기',hint:'할 일을 눌러 오늘 끝낸 일과 남은 일을 확인해 보세요.'),
+  (screen:'todos',target:'check',title:'끝낸 일에 체크하기',hint:'‘주간 계획 정리하기’ 앞의 네모를 눌러 보세요. 위쪽의 남은 할 일과 진행률이 어떻게 바뀔까요?'),
   (screen:'todos',target:'review',title:'이번 주 돌아보기',hint:'돌아보기를 눌러 기분과 완료한 일, 채널별로 모은 기록을 확인해 보세요.'),
   (screen:'review',target:'settings',title:'내 다이어리 설정하기',hint:'톱니바퀴를 눌러 이메일 동기화, 한 주의 시작 요일과 날씨 위치 설정을 살펴보세요.'),
   (screen:'review',target:'done',title:'연습을 마쳤어요',hint:'이름을 정하면 빈 다이어리가 열려요.'),
@@ -93,36 +93,62 @@ extension Tour on _HomeState {
   GlobalKey get tourAnchor=>tourKeys.putIfAbsent(targetId,()=>GlobalKey());
 
   Widget tourTarget(String id,Widget child){
-    if(!widget.preview||id.isEmpty||id!=targetId)return child;
+    if(!widget.preview||tourResult||id.isEmpty||id!=targetId)return child;
     return KeyedSubtree(key:tourAnchor,child:child);
   }
 
+  bool get exploringDay=>tourResult&&view=='day'&&
+    const {'week','month','saved','review'}.contains(currentStep.target);
+
   Future<void> activateTarget()async{
-    if(tourBusy||writing)return;
+    if(tourBusy||writing||tourResult)return;
     if(openMenuStep){update(()=>tourMenu=true);return;}
     tourBusy=true;
     try{
       switch(currentStep.target){
         case 'send': await send();
         case 'bookmark': await toggleBookmark(db.entries.firstWhere((e)=>e['id']=='tour-entry'));
-        case 'date': go('day',day);
+        case 'date': go('day',tourDay);
         case 'check': await toggleTask(db.tasks.firstWhere((t)=>t['id']=='sample1'));
-        case 'settings': await previewSettings();
+        case 'settings':
+          // The settings preview is itself the result. Only its Next button advances.
+          if(await previewSettings()&&mounted)nextStep();
+          return;
         case 'done': return;
         default: go(currentStep.target);
       }
-      update((){tourMenu=false;tourIndex++;});
+      if(!mounted)return;
+      update((){tourMenu=false;tourResult=true;});
+      // Reveal the changed item once, then leave the scroll position under user control.
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(!mounted||!tourResult)return;
+        final item=tourItem.currentContext;
+        if(item!=null)Scrollable.ensureVisible(item,alignmentPolicy:ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      });
     }finally{tourBusy=false;}
+  }
+
+  void nextStep(){
+    if(writing||tourIndex>=_steps.length-1)return;
+    update((){
+      tourIndex++;
+      tourMenu=false;
+      tourResult=false;
+      reviewMode='week';
+    });
+    if(view!=currentStep.screen||day!=tourDay)go(currentStep.screen,tourDay);
   }
 
   void previousStep(){
     if(tourBusy||writing)return;
-    if(needsDrawer&&tourMenu){update(()=>tourMenu=false);return;}
-    if(tourIndex==0)return;
-    // Undo example edits so the highlighted action can be repeated.
+    if(!tourResult&&needsDrawer&&tourMenu){update(()=>tourMenu=false);return;}
+    if(!tourResult&&tourIndex==0)return;
+    // A replay always starts with the same example, even after exploring other dates.
     update((){
-      tourIndex--;
+      if(!tourResult)tourIndex--;
+      tourResult=false;
       tourMenu=false;
+      reviewMode='week';
       switch(currentStep.target){
         case 'send':
           db.entries.removeWhere((e)=>e['id']=='tour-entry');
@@ -131,8 +157,107 @@ extension Tour on _HomeState {
         case 'check': db.tasks.firstWhere((t)=>t['id']=='sample1')['done']=false;
       }
     });
-    go(currentStep.screen);
+    go(currentStep.screen,tourDay);
   }
+
+  // Block unrelated controls, not the ListView that contains them.
+  Widget tourStatic(Widget child)=>tourResult?ExcludeFocus(child:IgnorePointer(child:child)):child;
+
+  Widget tourChrome(Widget child){
+    if(!tourResult)return child;
+    return ExcludeSemantics(child:tourStatic(DecoratedBox(position:DecorationPosition.foreground,
+      decoration:const BoxDecoration(color:Color(0x9410223e)),child:child)));
+  }
+
+  Widget tourRow(Widget child,{bool highlight=false}){
+    if(!tourResult)return child;
+    final row=tourStatic(child);
+    if(!highlight||exploringDay)return row;
+    return Container(key:tourItem,padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+      decoration:box(const Color(0xffeaf4ff),14,const Color(0xff8cbfff)),child:row);
+  }
+
+  (String,String) get resultText{
+    if(exploringDay){
+      final n=db.onDay(day).length;
+      return ('${day.label}의 기록',n==0?'이날은 기록이 없어요. 목록으로 돌아가 사진이나 글이 있는 날도 열어 보세요.'
+        :'이날 남긴 글 $n개가 시간순으로 보여요. 목록으로 돌아가 다른 날도 열어 보세요.');
+    }
+    final count=db.onDay(tourDay).length;
+    final remaining=db.tasks.where((t)=>!t['done']).length;
+    final saved=db.entries.where((e)=>e['saved']==true).length;
+    return switch(currentStep.target){
+      'send'=>('오늘 기록이 ${count-1}개에서 $count개로 늘었어요',
+        '일상 채널에 “$_tourDraft”이라는 글이 올라왔어요. 아래로 스크롤해 같은 날 남긴 글과 사진도 살펴보세요.'),
+      'bookmark'=>('책갈피가 파란색으로 바뀌었어요',
+        '이 글은 오늘의 일기에 그대로 남고 북마크에도 보여요. 나중에 책갈피를 다시 누르면 북마크에서만 빠져요.'),
+      'week'=>('한 줄이 하루예요',
+        '요일마다 첫 기록과 할 일 진행률을 볼 수 있어요. 목록을 스크롤하고 원하는 요일을 눌러 그날의 일기를 열어 보세요.'),
+      'month'=>('사진으로 그날을 찾을 수 있어요',
+        '사진이 있는 날은 달력에 사진이, 글만 있는 날은 채널 아이콘이 보여요. 달력을 스크롤하고 날짜를 눌러 보세요.'),
+      'date'=>('${day.month}월 ${day.day}일의 일기가 열렸어요',
+        '달력 한 칸에 모여 있던 기록 $count개를 시간순으로 볼 수 있어요. 아까 책갈피를 꽂은 글도 여기 있어요.'),
+      'saved'=>('북마크에서 $saved개의 글을 찾았어요',
+        '아까 표시한 글과 다른 날 저장한 글이 함께 보여요. 날짜를 누르면 그날의 다른 기록까지 볼 수 있어요.'),
+      'todos'=>('아직 할 일이 $remaining개 남았어요',
+        '완료한 일에는 취소선이 그어져요. 맨 위 숫자는 체크하지 않은 항목만 세고, 파란 막대는 완료한 비율을 보여 줘요.'),
+      'check'=>('남은 할 일이 ${remaining+1}개에서 $remaining개로 줄었어요',
+        '‘주간 계획 정리하기’에 취소선이 생겼어요. 위쪽 진행률도 함께 올라갔어요.'),
+      'review'=>('${views[reviewMode]} 기록을 모아 봤어요',
+        '완료한 일과 북마크 수, 기분과 채널별 글을 한곳에서 볼 수 있어요. 일간·주간·월간을 바꿔 비교해 보세요.'),
+      _=>throw StateError('Unexpected tutorial result'),
+    };
+  }
+
+  Widget resultPane(){
+    final (heading,detail)=resultText;
+    final source=currentStep.target;
+    final backLabel=switch(source){
+      'week'=>'주간으로','month'=>'달력으로','saved'=>'북마크로',_=>'돌아보기로',
+    };
+    final compact=MediaQuery.sizeOf(context).height<525;
+    final content=KeyedSubtree(
+      key:PageStorageKey('tour-$source-$view-${day.key}-$mode'),
+      child:planner?plan():timeline());
+    return LayoutBuilder(builder:(_,bounds){
+      final tight=bounds.maxWidth<510;
+      final actions=Row(mainAxisSize:MainAxisSize.min,children:[
+        TextButton(onPressed:exploringDay?()=>go(source,tourDay):previousStep,
+          style:TextButton.styleFrom(foregroundColor:ink,minimumSize:const Size(0,40)),
+          child:Text(exploringDay?backLabel:'다시 해보기')),
+        gap(6),FilledButton(onPressed:nextStep,
+          style:FilledButton.styleFrom(minimumSize:const Size(85,42),padding:const EdgeInsets.symmetric(horizontal:16)),
+          child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('다음'),Icon(Icons.chevron_right,size:19)]))
+      ]);
+      final copy=Semantics(liveRegion:true,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+        mainAxisSize:MainAxisSize.min,children:[
+          Row(children:[
+            const Icon(Icons.check_circle_rounded,size:19,color:blue),gap(6),
+            Expanded(child:Text(heading,style:font(tight?15:17,ink,FontWeight.w800))),
+            gap(5),Text('${tourIndex+1} / ${_steps.length-1}',style:font(12,blue))
+          ]),
+          gap(5),Text(detail,style:font(tight?13:14,const Color(0xff405777),FontWeight.w500).copyWith(height:1.45))
+        ]));
+      return Column(children:[
+        gap(compact?4:10),
+        Expanded(child:Container(
+          decoration:box(Colors.white,16,const Color(0xff6ca9fc)),clipBehavior:Clip.antiAlias,
+          padding:const EdgeInsets.symmetric(horizontal:9),child:content)),
+        gap(compact?4:10),
+        Container(decoration:box(const Color(0xfff4f9ff),16,const Color(0xffc7defb)),
+          padding:EdgeInsets.symmetric(horizontal:tight?12:16,vertical:compact?5:11),
+          constraints:BoxConstraints(maxHeight:bounds.maxHeight*(compact ? .50 : .44)),
+          child:tight?Column(mainAxisSize:MainAxisSize.min,children:[
+              Flexible(child:SingleChildScrollView(child:copy)),gap(4),
+              Align(alignment:Alignment.centerRight,child:actions)
+            ]):Row(children:[
+              Expanded(child:SingleChildScrollView(child:copy)),gap(16),actions
+            ])),
+        gap(compact?4:12)
+      ]);
+    });
+  }
+
 
   Widget tourPage(Widget page){
     final target=targetId;
@@ -146,13 +271,14 @@ extension Tour on _HomeState {
     final message=openMenuStep?'왼쪽 위 메뉴를 눌러 ${nav[currentStep.target]!.$2} 항목을 찾아보세요.'
       :done&&replay?'원래 다이어리에는 연습한 내용이 남지 않아요.':currentStep.hint;
     return Material(child:Stack(key:tourStage,fit:StackFit.expand,children:[
-      ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(child:page))),
+      ExcludeSemantics(excluding:!tourResult,child:ExcludeFocus(excluding:!tourResult,
+        child:IgnorePointer(ignoring:!tourResult,child:page))),
       if(needsDrawer&&tourMenu)...[
         const ColoredBox(color:Color(0x550e203a)),
         Align(alignment:Alignment.centerLeft,child:ExcludeSemantics(child:ExcludeFocus(child:IgnorePointer(
           child:Drawer(width:min(264.0,MediaQuery.sizeOf(context).width*.82),child:SafeArea(child:sidebar()))))))
       ],
-      _Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
+      if(!tourResult)_Spotlight(key:ValueKey('$tourIndex-$target'),stage:tourStage,anchor:tourAnchor,
         index:tourIndex,done:done,replay:replay,busy:writing,
         menu:openMenuStep,title:openMenuStep?menuTitle:currentStep.title,message:message,
         onTap:activateTarget,onBack:previousStep,onFinish:finishTour,
@@ -161,9 +287,9 @@ extension Tour on _HomeState {
   }
 
 
-  Future<void> previewSettings()async{
+  Future<bool> previewSettings()async{
     if(scaffold.currentState?.isDrawerOpen==true)scaffold.currentState!.closeDrawer();
-    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(scrollable:true,
+    return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(scrollable:true,
       title:Text('설정 둘러보기',style:font(20)),
       content:SizedBox(width:390,child:Column(mainAxisSize:MainAxisSize.min,children:[
         for(final item in const [
@@ -173,7 +299,10 @@ extension Tour on _HomeState {
           (Icons.file_download_outlined,'JSON 백업','일기와 사진을 파일로 내려받거나 백업을 복원해요.')
         ])ListTile(contentPadding:EdgeInsets.zero,leading:Icon(item.$1,color:blue),
           title:Text(item.$2,style:font(15)),subtitle:Text(item.$3,style:font(13,muted)))
-      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('닫기'))]));
+      ])),actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('다시 해보기')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('다음'))
+      ]))??false;
   }
 }
 

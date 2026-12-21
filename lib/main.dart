@@ -74,6 +74,9 @@ class _HomeState extends State<Home> {
   bool welcome=false,fetching=false;
   final tourStage=GlobalKey();
   final tourKeys=<String,GlobalKey>{};
+  final tourItem=GlobalKey();
+  late final DateTime tourDay;
+  bool tourResult=false;
   int tourIndex=0;
   bool tourMenu=false,tourBusy=false;
   int edits=0;
@@ -98,6 +101,7 @@ class _HomeState extends State<Home> {
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> load()async{
     if(widget.preview){
+      tourDay=day;
       db=exampleDiary(day);
       draft.text=_tourDraft;
       ready=true;
@@ -170,27 +174,27 @@ class _HomeState extends State<Home> {
     final wide=MediaQuery.sizeOf(context).width>=1100;
     final side=!small&&!collapsed;
     final panel=prefs['panel'] && (wide||(!side&&!small&&MediaQuery.sizeOf(context).width>=945));
-    final page=CallbackShortcuts(bindings:{
+    final page=CallbackShortcuts(bindings:widget.preview?const <ShortcutActivator,VoidCallback>{}:{
       const SingleActivator(LogicalKeyboardKey.keyK,control:true):search,
       const SingleActivator(LogicalKeyboardKey.keyK,meta:true):search
     },child:Focus(autofocus:true,child:Scaffold(key:scaffold,resizeToAvoidBottomInset:!widget.preview,
       drawer:small&&!widget.preview?Drawer(width:264,child:SafeArea(child:sidebar())):null,
       body:SafeArea(child:Row(children:[
-        if(side)...[SizedBox(width:wide?236:205,child:sidebar()),const VerticalDivider(width:1,color:line)],
+        if(side)...[SizedBox(width:wide?236:205,child:tourChrome(sidebar())),const VerticalDivider(width:1,color:line)],
         Expanded(child:Column(children:[
-          toolbar(),const Divider(),
+          tourChrome(toolbar()),const Divider(),
           Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(
               constraints:const BoxConstraints(maxWidth:1060),child:Padding(
               padding:EdgeInsets.symmetric(horizontal:small?12:26),
-              child:Column(children:[
+              child:tourResult?resultPane():Column(children:[
                 Expanded(child:KeyedSubtree(key:ValueKey('$view-${day.key}-$query-$mode'),
                   child:planner?plan():timeline())),
                 if(view=='day'||view=='all'||isChannel)
                   if(!widget.preview||MediaQuery.sizeOf(context).height>495||tourIndex==0)
                     composer()
               ]))))),
-            if(panel)...[const VerticalDivider(width:1,color:line),SizedBox(width:266,child:rightPanel())]
+            if(panel)...[const VerticalDivider(width:1,color:line),SizedBox(width:266,child:tourChrome(rightPanel()))]
           ]))
         ]))
       ])))));

@@ -92,10 +92,19 @@ extension Timeline on _HomeState {
     final padding=EdgeInsets.only(top:small?12:22,bottom:20);
     if(view=='todos'){
       final jobs=db.tasks.toList()..sort((a,b)=>b['day'].compareTo(a['day']));
+      final finished=jobs.where((t)=>t['done']).length;
       return ListView(padding:padding,children:[
         Row(children:[Text('남은 할 일 ${jobs.where((t)=>!t['done']).length}개',style:font(18)),
-          const Spacer(),TextButton.icon(onPressed:()=>newTask(),icon:const Icon(Icons.add),label:const Text('할 일 추가'))]),
-        for(final t in jobs)taskRow(t,details:true)
+          const Spacer(),if(!tourResult)TextButton.icon(onPressed:()=>newTask(),icon:const Icon(Icons.add),label:const Text('할 일 추가'))]),
+        if(widget.preview)...[
+          gap(8),Row(children:[
+            Expanded(child:LinearProgressIndicator(value:jobs.isEmpty?0:finished/jobs.length,
+              color:blue,backgroundColor:active,minHeight:7,borderRadius:BorderRadius.circular(6))),
+            gap(12),Text('완료 $finished/${jobs.length}',style:font(13,blue))
+          ]),gap(14)
+        ],
+        for(final t in jobs)tourRow(taskRow(t,details:true),
+          highlight:tourResult&&currentStep.target=='check'&&t['id']=='sample1')
       ]);
     }
     var list=db.entries.where((e)=>switch(view){
@@ -112,24 +121,25 @@ extension Timeline on _HomeState {
       }
       final faces=[for(var d=start;!d.isAfter(end);d=d.plus(1))mood(d)].join();
       return ListView(padding:padding,children:[
-        cover(),gap(12),Wrap(spacing:7,children:[for(final v in views.entries)ChoiceChip(label:Text(v.value),
+        tourStatic(cover()),gap(12),Wrap(spacing:7,children:[for(final v in views.entries)ChoiceChip(label:Text(v.value),
           selected:reviewMode==v.key,onSelected:(_){update(()=>reviewMode=v.key);sync();})]),
         gap(16),Text('완료한 일 ${tasks.where((t)=>t['done']).length}/${tasks.length}   ·   북마크 ${list.where((e)=>e['saved']==true).length}개',style:font(15)),
         if(faces.isNotEmpty)Text(faces,style:font(22)),gap(20),Text('채널별 하이라이트',style:font(18)),
-        if(picks.isEmpty)empty(),for(final e in picks)...[dateLink(e),entry(e)]
+        if(picks.isEmpty)empty(),for(final e in picks)...[dateLink(e),tourStatic(entry(e))]
       ]);
     }
-    return ListView.builder(padding:padding,itemCount:list.length+1,itemBuilder:(_,i){
+    return ListView.builder(padding:padding,cacheExtent:tourResult?500:null,itemCount:list.length+1,itemBuilder:(_,i){
       if(i==0)return Column(children:[
-        if(daily)...[cover(),gap(13)],
-        heading(daily?'타임라인':view=='search'?'검색 결과':title,list.length),
+        if(daily)...[tourStatic(cover()),gap(13)],
+        tourStatic(heading(daily?'타임라인':view=='search'?'검색 결과':title,list.length)),
         if(view=='search')Align(alignment:Alignment.centerLeft,child:ActionChip(label:Text(query),onPressed:search)),
         if(list.isEmpty)empty()
       ]);
       final e=list[i-1];
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if(!daily&&(i==1||list[i-2]['day']!=e['day']))dateLink(e),
-        entry(e),if(i<list.length)const Divider()
+        tourRow(entry(e),highlight:e['id']=='tour-entry'&&tourResult&&currentStep.target!='date'),
+        if(i<list.length)const Divider()
       ]);
     });
   }

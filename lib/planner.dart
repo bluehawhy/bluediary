@@ -145,7 +145,7 @@ extension Planner on _HomeState {
     final key='$view:${(mode=='week' && prefs['firstDay']==0?start.plus(1):start).key}';
     final String note=db.notes[key]??'';
     return ListView(padding:EdgeInsets.only(top:small?12:22,bottom:25),children:[
-      cover(),gap(7),Row(children:[
+      tourStatic(cover()),gap(7),if(!tourResult)Row(children:[
         TextButton.icon(icon:sticker(view=='week'?2:3,23),label:Text('${views[view]} 메모 ${note.isEmpty?'쓰기':'수정'}',style:font(14)),
           onPressed:()async{
             if(widget.preview)return;
