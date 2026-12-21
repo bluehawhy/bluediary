@@ -85,7 +85,8 @@ extension Tour on _HomeState {
     if(chosen==null||!mounted||writing)return;
     update(()=>writing=true);
     final ok=await create(chosen);
-    if(mounted&&!ok)update(()=>writing=false);
+    if(!mounted)return;
+    if(ok){Navigator.of(context).pop();}else{update(()=>writing=false);}
   }
 
   Widget guide(){
@@ -111,8 +112,14 @@ extension Tour on _HomeState {
       child:Row(children:[
         if(!narrow)...[sticker(tip.$1,38),gap(13)],
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-          if(!compact||narrow)Row(children:[
-            Text('둘러보기',style:font(12,blue,FontWeight.w800)),gap(8),
+          if(!compact||narrow||widget.onCreate!=null)Row(children:[
+            if(widget.onCreate==null)Text('둘러보기',style:font(12,blue,FontWeight.w800))
+            else TextButton.icon(
+              style:TextButton.styleFrom(padding:const EdgeInsets.only(right:6),
+                minimumSize:const Size(0,30),tapTargetSize:MaterialTapTargetSize.shrinkWrap),
+              onPressed:writing?null:()=>Navigator.of(context).pop(),
+              icon:const Icon(Icons.arrow_back_rounded,size:16),label:const Text('처음으로')),
+            gap(8),
             Expanded(child:Text(instruction,style:font(12,muted),overflow:TextOverflow.ellipsis)),
             if(narrow)action
           ]),

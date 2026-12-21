@@ -92,9 +92,28 @@ extension SyncActions on _HomeState {
     return t==null?'첫 동기화 대기 중':'마지막 동기화  ${t.month}월 ${t.day}일 ${t.toString().substring(11,16)}';
   }
 
-  Future<void> connectEmail()async{
+  // A new device must only download. Linking from settings instead uploads
+  // existing local changes for the normal two-way merge.
+  Future<Diary> downloadDiary(Json auth)async{
+    final result=await Cloud.post('sync',{'since':0,'changes':[]},auth['token']);
+    if(!(result['records'] as List).any((r)=>r['id']=='profile:name')){
+      throw const CloudError(404);
+    }
+    final fresh=Diary.blank();
+    fresh.data['_device']=<String,dynamic>{'email':auth['email'],'token':auth['token']};
+    fresh.accept(result,[]);
+    fresh.data['onboarded']=true;
+    final restored=Diary.restore(fresh.encode());
+    await restored.save();
+    return restored;
+  }
+
+  Future<void> connectEmail({bool restoreOnly=false})async{
     String email=db.email??'',code='',error='';
     bool sent=false,busy=false;
+    Json? verified;
+    Diary? downloaded;
+    int requestNumber=0;
     final auth=await showDialog<Json>(context:context,barrierDismissible:false,builder:(ctx)=>
       StatefulBuilder(builder:(inner,set){
         Future<void> submit({bool resend=false})async{
@@ -104,33 +123,82 @@ extension SyncActions on _HomeState {
           if(!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)){
             set(()=>error='이메일 주소를 확인해 주세요.');return;
           }
-          if(verify&&code.length!=6){set(()=>error='인증번호 6자리를 입력해 주세요.');return;}
+          if(verify&&verified==null&&code.length!=6){set(()=>error='인증번호 6자리를 입력해 주세요.');return;}
           set((){busy=true;error='';});
           try{
-            final result=await Cloud.post(verify?'auth/verify':'auth/request',
-              {'email':address,if(verify)'code':code});
+            final result=verified??await Cloud.post(verify?'auth/verify':'auth/request',
+              {'email':address,if(verify)'code':code,if(verify&&restoreOnly)'restore_only':true});
             if(!inner.mounted)return;
-            if(verify){Navigator.pop(ctx,result);return;}
-            set((){sent=true;busy=false;});
-          }on CloudError catch(e){if(inner.mounted)set((){busy=false;error=e.message;});}
+            if(!verify){
+              set((){sent=true;busy=false;code='';requestNumber++;});
+              return;
+            }
+            if(restoreOnly){
+              set(()=>verified=result);
+              downloaded=await downloadDiary(result);
+            }
+            if(inner.mounted)Navigator.pop(ctx,result);
+          }on CloudError catch(e){
+            if(!inner.mounted)return;
+            set((){
+              busy=false;
+              if(restoreOnly&&e.status==404){
+                error='이 이메일에 연동된 다이어리가 없어요. 다른 이메일을 입력하거나 취소 후 튜토리얼을 시작해 주세요.';
+                sent=false;verified=null;code='';
+              }else if(verified!=null&&e.status==401){
+                verified=null;sent=false;code='';
+                error='인증이 만료됐어요. 인증번호를 다시 받아 주세요.';
+              }else{
+                error=verified==null?e.message:'기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+              }
+            });
+          }catch(e){
+            if(inner.mounted)set((){
+              busy=false;
+              error=e.toString().contains('stale')?'다른 탭에서 기록이 변경됐어요. 새로고침해 주세요.':
+                '기록을 복원하지 못했어요. 저장 공간과 권한을 확인해 주세요.';
+            });
+          }
         }
-        return AlertDialog(scrollable:true,title:Text('이메일로 동기화',style:font(21)),
+        return PopScope(canPop:!busy,child:AlertDialog(insetPadding:const EdgeInsets.all(18),
+          scrollable:true,title:Text(restoreOnly?'기존 다이어리 불러오기':'이메일로 동기화',style:font(21)),
           content:SizedBox(width:400,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text('인증하면 이 기기의 일기, 사진, 할 일, 메모와 설정을 서버에 백업하고 같은 이메일에 저장된 기록과 합쳐요. 같은 항목은 최근 수정본이 남아요.',style:font(14,muted).copyWith(height:1.6)),
+            Text(restoreOnly?'기존 다이어리에 연동한 이메일을 입력해 주세요. 인증을 마치면 일기와 사진, 할 일, 설정을 이 기기로 가져와요.':
+              '인증하면 이 기기의 일기, 사진, 할 일, 메모와 설정을 서버에 백업하고 같은 이메일에 저장된 기록과 합쳐요. 같은 항목은 최근 수정본이 남아요.',style:font(14,muted).copyWith(height:1.6)),
             gap(18),TextFormField(initialValue:email,enabled:!sent&&!busy&&db.email==null,autofocus:db.email==null,
               keyboardType:TextInputType.emailAddress,autocorrect:false,onChanged:(v)=>email=v,
               onFieldSubmitted:(_)=>submit(),decoration:const InputDecoration(labelText:'이메일')),
-            if(sent)...[gap(16),Text('메일로 받은 인증번호를 10분 안에 입력해 주세요.',style:font(13,blue)),
-              gap(9),TextField(autofocus:true,enabled:!busy,maxLength:6,onChanged:(v)=>code=v,
+            if(sent&&verified==null)...[gap(16),Text('메일로 받은 인증번호를 10분 안에 입력해 주세요.',style:font(13,blue)),
+              gap(9),TextField(key:ValueKey(requestNumber),autofocus:true,enabled:!busy,maxLength:6,onChanged:(v)=>code=v,
                 keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],
                 onSubmitted:(_)=>submit(),decoration:const InputDecoration(labelText:'인증번호 6자리')),
-              TextButton(onPressed:busy?null:()=>submit(resend:true),child:const Text('인증번호 다시 받기'))],
+              Wrap(children:[
+                TextButton(onPressed:busy?null:()=>submit(resend:true),child:const Text('인증번호 다시 받기')),
+                if(db.email==null)TextButton(onPressed:busy?null:()=>set((){
+                  sent=false;code='';error='';
+                }),child:const Text('이메일 변경'))
+              ])],
+            if(verified!=null&&busy)Text('다이어리를 불러오는 중이에요.',style:font(14,blue)),
             if(error.isNotEmpty)Text(error,style:font(13,Colors.redAccent)),
             if(busy)...[gap(10),const LinearProgressIndicator()]
           ])),actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('취소')),
-            FilledButton(onPressed:busy?null:()=>submit(),child:Text(sent?'인증하고 합치기':'인증번호 받기'))]);
+            FilledButton(onPressed:busy?null:()=>submit(),child:Text(verified!=null?'다시 불러오기':
+              !sent?'인증번호 받기':restoreOnly?'인증하고 불러오기':'인증하고 합치기'))]));
       }));
-    if(auth==null||!mounted)return;
+    if(!mounted)return;
+    if(auth==null){
+      if(verified!=null){
+        try{await Cloud.post('auth/logout',{},verified!['token']);}on CloudError{ /* session expires */ }
+      }
+      return;
+    }
+    if(restoreOnly){
+      db=downloaded!;
+      day=today();
+      openDiary();
+      toast('기존 다이어리를 불러왔어요.');
+      return;
+    }
     if(await change(()=>db.link(auth['email'],auth['token']),localOnly:true)){
       cloudMessage='';
       await pull(manual:true);

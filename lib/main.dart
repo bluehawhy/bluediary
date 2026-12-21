@@ -15,6 +15,7 @@ part 'planner.dart';
 part 'timeline.dart';
 part 'dialogs.dart';
 part 'welcome.dart';
+part 'landing.dart';
 part 'sync.dart';
 
 const ink=Color(0xff203552), muted=Color(0xff687d98), blue=Color(0xff2478ed),
@@ -154,7 +155,11 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context){
-    if(welcome)return Home(preview:true,onCreate:createDiary);
+    if(welcome)return Landing(
+      onTour:()=>Navigator.of(context).push(MaterialPageRoute<void>(
+        builder:(_)=>Home(preview:true,onCreate:createDiary))),
+      onRestore:()=>connectEmail(restoreOnly:true),
+    );
     if(!ready)return Scaffold(body:Center(child:failed?Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('기록을 열지 못했어요. 저장 권한을 확인해 주세요.'),
       TextButton(onPressed:(){update(()=>failed=false);load();},child:const Text('다시 시도'))
