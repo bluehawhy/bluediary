@@ -94,7 +94,7 @@ function channelIcon(c){
   return `<span class="marker" style="--tone:${colors[c.color]}">${sticker(marks[c.mark])}</span>`;
 }
 function sidebar(){
-  $('#sidebar').innerHTML=`<button class="brand" data-action="today">${sticker(0)}블루다이어리</button>
+  $('#sidebar').innerHTML=`<button class="brand" data-action="today"><img src="lighthouse.webp" width="44" height="44" alt="">블루다이어리</button>
     <button class="searchbox" data-action="search">${icon('search',18)}기록 검색<kbd>${/Mac/.test(navigator.platform)?'⌘':'Ctrl'} K</kbd></button>
     <nav>${Object.entries(nav).map(([key,[sym,name]])=>`<button data-action="nav" data-id="${key}" class="${view===key||(key==='day'&&planning())?'active':''}">${sticker(sym)}${name}${key==='todos'&&pending()?'<small>'+pending()+'</small>':''}</button>`).join('')}</nav>
     <div class="channels"><div class="heading">채널${button('new-channel','plus','채널 추가')}</div>

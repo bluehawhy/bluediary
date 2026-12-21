@@ -54,5 +54,5 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 - `dist/diary.js`에서 기록 저장, 검색, 달력, 할 일, 백업을 처리합니다.
 - `dist/seoul.js`에서 서울 시각, 날씨 조회 및 표시를 처리합니다.
 - `dist/planner.js`에서 기간 계산, 메모와 주간·월간 다이어리를 처리합니다.
-- `dist/stickers.webp`는 4×4 배열의 일러스트 아이콘입니다. `dist/icons.js`는 조작 버튼, `dist/diary.svg`는 파비콘에 사용합니다.
+- `dist/stickers.webp`는 4×4 배열의 일러스트 아이콘입니다. `dist/icons.js`는 조작 버튼, `dist/lighthouse.webp`는 블루다이어리 로고와 브라우저 탭 아이콘에 사용합니다.
 - `dist/sea.webp`와 `dist/morning.webp`는 이 프로젝트용으로 생성한 표지와 예시 사진입니다.

@@ -23,7 +23,7 @@ main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0}
 .ib{color:var(--muted);width:32px;height:32px;border-radius:8px;flex-shrink:0}
 .ib:hover,.daynav button:hover{background:var(--soft);color:var(--blue)}
 .brand{justify-content:start;gap:10px;min-height:86px;padding-left:9px;font-size:22px;letter-spacing:-.06em;font-weight:800;color:#172846}
-.brand img{width:36px}
+.brand img{width:44px;height:44px;flex:none;object-fit:contain}
 .searchbox{justify-content:start;min-height:42px;padding:0 11px;gap:9px;background:#fff;border:1px solid #dfe5ee;box-shadow:0 1px 2px #162b4c04;border-radius:10px;color:var(--muted);font-size:14px;margin:3px 3px 22px}
 kbd{margin-left:auto;font-size:12px;font-family:inherit;letter-spacing:0;color:#8995a7}
 nav{display:grid;gap:4px}
@@ -237,7 +237,6 @@ dialog:has(.enlarged){width:auto;max-width:94vw}
 
 /* Painted stationery and diary navigation */
 .sticker{display:inline-block;flex:none;width:var(--size,26px);height:var(--size,26px);background:url(stickers.webp) no-repeat;background-size:400% 400%;vertical-align:middle}
-.brand .sticker{--size:40px;transform:rotate(2deg)}
 .avatar{background:#e6f0ff}
 .avatar .sticker{--size:32px}
 .marker{background:transparent;--size:38px}
