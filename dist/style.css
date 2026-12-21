@@ -171,7 +171,6 @@ dialog:has(.enlarged){width:auto;max-width:94vw}
   #app,#app.fold{grid-template-columns:216px minmax(0,1fr) 0}
   #app.collapsed{grid-template-columns:0 minmax(0,1fr) 0}
   #panel,#top .desktop{display:none}
-  #top .mobile{display:inline-flex!important}
 }
 @media(max-height:800px) and (min-width:761px){
   #app{grid-template-rows:58px minmax(0,1fr)}
@@ -264,15 +263,15 @@ nav .marker,#popover .marker{--size:26px}
 .paper{display:block;text-align:left;width:100%;margin-top:16px;background:#fff9e8;border-radius:12px;box-shadow:inset 4px 0 #ffcd65;padding:14px 20px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
 .paper strong{display:block;color:#996326;font-size:14px}
 .paper span{display:block;white-space:pre-wrap;max-height:9em;overflow:auto}
-.week-list,.month-grid{border:1px solid #dfe6ee;border-radius:16px;overflow:hidden}
+.week-list{border:1px solid #dfe6ee;border-radius:16px;overflow:hidden}
 .planner-day{position:relative;min-width:0;text-align:left;justify-content:flex-start;gap:12px}
 .planner-day:hover{background:#f6faff;box-shadow:inset 0 0 0 1px #8ab8ff}
 .planner-day.is-picked{background:#f1f7ff;box-shadow:inset 0 0 0 1.5px #88b5fc}
 .day-number{display:flex;align-items:center;flex:none;gap:8px;letter-spacing:-.02em}
-.day-number b,.outside{font-size:16px;display:grid;place-items:center;width:30px;height:30px;font-variant-numeric:tabular-nums}
+.day-number b{font-size:16px;display:grid;place-items:center;width:30px;height:30px;font-variant-numeric:tabular-nums}
 .day-number span{font-size:14px;font-weight:500;color:#627089}
-.dow0 .day-number,.dow0 .day-number span,.month-grid>b.dow0{color:#de6372}
-.dow6 .day-number,.dow6 .day-number span,.month-grid>b.dow6{color:#4375ce}
+.dow0 .day-number,.dow0 .day-number span{color:#de6372}
+.dow6 .day-number,.dow6 .day-number span{color:#4375ce}
 .is-today .day-number b{background:#3176ef;color:white;border-radius:50%}
 .day-lines{display:grid;gap:6px;min-width:0;flex:1;color:#384761}
 .line-preview{display:flex;min-width:0;gap:7px;align-items:center}
@@ -290,20 +289,6 @@ nav .marker,#popover .marker{--size:26px}
 .day-status:empty,.mini-stats:empty{display:none}
 .write-hint{color:#8492a8;font-size:14px}
 .week-list .planner-day:hover .write-hint{color:var(--blue)}
-.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#e4e9f0;gap:1px}
-.month-grid>b,.month-grid .outside{display:grid;place-items:center;background:#f7f9fd;min-height:37px;color:#677991;font-size:14px;font-weight:600}
-.month-grid>b{box-shadow:1px 0 #f7f9fd}
-.month-grid .outside{color:#a7b2c2;background:#fafbfd;width:100%;height:auto;place-items:start;font-weight:400;padding:11px 14px}
-.month-grid .planner-day{min-height:clamp(89px,10.6vh,135px);display:flex;flex-direction:column;align-items:stretch;gap:3px;background:white;padding:5px 7px}
-.month-grid .planner-day:hover,.month-grid .planner-day.is-picked{background:#f1f7ff}
-.month-grid .day-number b{font-size:14px;width:27px;height:27px;font-weight:500}
-.month-grid .line-preview{font-size:13px;gap:3px}
-.month-grid .line-preview .marker,.month-grid .line-preview>.sticker{--size:17px}
-.month-grid .day-photo{height:38px;width:100%;border-radius:6px}
-.month-grid .day-status{position:absolute;top:8px;right:8px;font-size:15px}
-.month-grid .mini-stats{margin-top:auto;font-size:12px;gap:5px;color:#4976be}
-.month-grid .task-tally{margin-left:auto}
-.month-grid .day-lines{flex:none}
 .summary-line{display:flex;justify-content:start;gap:10px;width:100%;font-size:15px;min-height:44px}
 .summary-line .marker{--size:24px}
 .summary-line>span:last-child{margin-left:auto;font-size:14px;color:var(--muted)}
@@ -338,8 +323,6 @@ nav .marker,#popover .marker{--size:26px}
   .week-list .line-preview{gap:4px;font-size:14px}
   .week-list .mini-stats{flex-direction:column;gap:2px}
   .week-list .planner-day>svg{display:none}
-  .month-grid .planner-day{padding:4px;min-height:78px}
-  .month-grid .outside{padding:8px}
 }
 @media(max-width:590px){
   #top.diary-bar{padding:0 7px;gap:1px}
@@ -347,22 +330,9 @@ nav .marker,#popover .marker{--size:26px}
   .diary-bar .daynav button:nth-child(2){padding:0 6px}
   .diary-bar .daynav .ib{width:27px}
   .diary-tabs .sticker{display:none}
-  .month-grid .line-preview{justify-content:center}
-  .month-grid .line-preview .marker,.month-grid .line-preview>.sticker{--size:23px}
-  .month-grid .line-preview>span:last-child:not(.sticker){display:none}
-  .month-grid .planner-day{min-height:73px;gap:4px;padding:4px 2px}
-  .month-grid .day-number{justify-content:center}
-  .month-grid .day-status{display:none}
-  .month-grid .outside{padding:7px 0;justify-items:center}
-  .month-grid .mini-stats{justify-content:center;font-size:12px;gap:2px}
-  .month-grid .task-tally{margin-left:0}
-  .month-grid .task-tally svg{display:none}
-  .month-grid .day-photo{height:25px}
-  .month-grid .day-photo+.day-lines{display:none}
 }
 @media(max-width:362px){
   .diary-tabs button{padding:0 5px}
-  #top.diary-bar .mobile{display:none!important}
   .planner-cover .date{font-size:18px}
 }
 
@@ -379,17 +349,11 @@ nav .marker,#popover .marker{--size:26px}
 #popover .sky-options [data-id=clear]{color:var(--blue)}
 .day-status{display:flex;gap:3px}
 .day-status:has(.sky:empty):has(.planner-mood:empty),.planner-mood:empty,.day-status .sky:empty{display:none}
-@media(max-width:900px),(min-width:1091px) and (max-width:1240px){.month-grid .day-status .sky:not(:empty)+.planner-mood{display:none}}
 @media(max-width:760px){
   .cover>.weather-source{font-size:11px;bottom:4px;right:7px}
   .week-list .day-status{display:flex;flex-direction:column;font-size:14px}
-  .month-grid .day-status{right:4px}
 }
 @media(max-width:590px){
-  .month-grid .day-status{display:flex;position:static;justify-content:center;font-size:13px}
-  .month-grid .day-status:has(.sky:empty):has(.planner-mood:empty){display:none}
-  .month-grid .planner-day{gap:1px;min-height:85px}
-  .month-grid .day-status .sky:not(:empty)+.planner-mood{display:inline}
   .cover .row button{padding:0 7px;gap:3px}
 }
 @media(max-width:390px){.cover .row button>svg:last-child{display:none}.cover .row .sky{font-size:11px}}

@@ -109,7 +109,7 @@ function topbar(){
   $('#top').innerHTML=`${button('menu','leftpanel','메뉴 열기/닫기')}<i></i><h1>${channelBy(view)?'# ':''}${esc(title)}</h1>
     ${diary?diaryTabs():''}
     <div class="row daynav">${button('prev','prev','이전 '+unit)}<button data-action="current">${diary?.now||'오늘'}</button>${button('next','next','다음 '+unit)}</div>
-    <i></i>${button('panel','rightpanel','달력과 할 일 열기/닫기','','desktop')}${button('calendar','calendar','달력 열기','','mobile')}`;
+    <i></i><button class="settings-button" data-action="settings" aria-label="설정" title="설정">${icon('settings',21)}<span>설정</span></button>`;
 }
 function banner(){
   const {mood:m}=data.info[day]||{};
@@ -118,19 +118,19 @@ function banner(){
     <div class="row">
       <button data-action="weather">${weatherSlot(day)} ${icon('down',13)}</button>
       <button data-action="mood"><span>${faces[m]||icon('smile',17)}</span> ${moods[m]||'기분'} ${icon('down',13)}</button>
-    </div>${attribution}</div>`;
+    </div>${attribution()}</div>`;
 }
 const pending=()=>data.tasks.filter(t=>!t.done).length;
 function calendar(){
   const [y,m]=month.split('-').map(Number);
-  const start=month+'-01',first=move(start,-fromKey(start).getDay());
-  const length=Math.ceil((fromKey(start).getDay()+new Date(y,m,0).getDate())/7)*7;
+  const start=month+'-01',first=move(start,-weekOffset(start));
+  const length=Math.ceil((weekOffset(start)+new Date(y,m,0).getDate())/7)*7;
   const days=new Set(data.entries.map(e=>e.day));
   return `<div class="calhead"><b>${y}년 ${m}월</b>${button('month-prev','prev','이전 달')}${button('month-next','next','다음 달')}</div>
-   <div class="calgrid">${[...weekdays].map(w=>'<span>'+w+'</span>').join('')}
+   <div class="calgrid">${weekOrder().map(n=>'<span class="dow'+n+'">'+weekdays[n]+'</span>').join('')}
     ${Array.from({length},(_,i)=>{
       const k=move(first,i);
-      return `<button data-action="day" data-id="${k}" aria-label="${k}" class="${k===day?'selected':''} ${k===today()?'today':''} ${!k.startsWith(month)?'muted':''} ${days.has(k)?'dotted':''}"><span>${Number(k.slice(-2))}</span></button>`;
+      return `<button data-action="day" data-id="${k}" aria-label="${k}" class="dow${fromKey(k).getDay()} ${k===day?'selected':''} ${k===today()?'today':''} ${!k.startsWith(month)?'muted':''} ${days.has(k)?'dotted':''}"><span>${Number(k.slice(-2))}</span></button>`;
     }).join('')}</div>`;
 }
 function taskRows(tasks){
@@ -143,7 +143,7 @@ function panel(){
   const tasks=data.tasks.filter(t=>t.day===day);
   const tags=new Map();
   for(const e of data.entries)for(const tag of tagsOf(e.text))tags.set(tag,(tags.get(tag)||0)+1);
-  $('#panel').innerHTML=`<section>${calendar()}</section>
+  $('#panel').innerHTML=`${prefs().mini?'<section>'+calendar()+'</section>':''}
     <section><div class="sectionline"><b>${day===today()?'오늘의 ':''}할 일</b><span class="count">${tasks.filter(t=>t.done).length}/${tasks.length}</span>${button('add-task','plus','할 일 추가')}</div>
     ${taskRows(tasks)}</section>
     ${tags.size?`<section><div class="sectionline"><b>자주 쓴 태그</b></div><div class="tags">${[...tags].sort((a,b)=>b[1]-a[1]).slice(0,6).map(([t])=>fmt(t)).join('')}</div></section>`:''}`;
@@ -237,6 +237,8 @@ function resizeInput(){
   el.style.height='auto';el.style.height=Math.min(el.scrollHeight,134)+'px';
 }
 function render(){
+  $('#app').classList.toggle('fold',!prefs().panel);
+  $('#app').classList.toggle('monthly',view==='month');
   sidebar();topbar();stream();panel();composer();syncWeather();
 }
 function navigate(target,key=day){
@@ -275,7 +277,7 @@ function show(title,body,submit,action='저장'){
     event.preventDefault();
     submit(Object.fromEntries(new FormData(event.currentTarget)));
   };
-  modal.querySelector('input[type=text],textarea')?.focus();
+  if(!modal.querySelector('.preference-body'))modal.querySelector('input[type=text],textarea')?.focus();
 }
 function field(label,value='',max=80){
   return `<label>${esc(label)}<input type="text" name="text" autocomplete="off" value="${esc(value)}" required maxlength="${max}"></label>`;
@@ -340,14 +342,6 @@ function thread(e){
 function ask(title,desc,apply,after=closeModal,label='삭제'){
   show(title,'<p>'+esc(desc)+'</p>',()=>change(apply,after),label);
 }
-function settings(){
-  show('다이어리 설정',field('다이어리 이름',data.name,24),({text})=>{
-    if(text.trim())change(()=>data.name=text.trim(),closeModal);
-  });
-  modal.insertAdjacentHTML('beforeend',`<div class="settings"><p class="quiet">${attribution} · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a><br>서울 중심 좌표를 기준으로 날씨 코드를 한국어와 그림으로 표시합니다.</p><p class="quiet">일기와 사진은 이 브라우저에 저장됩니다. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업을 내려받으세요.</p>
-    ${option('export','백업 내려받기','','download')}${option('restore','백업 복원','','upload')}
-    ${[...data.entries,...data.tasks,...Object.values(data.info)].some(x=>x.example)?option('samples','예시 기록 지우기','','trash'):''}</div>`);
-}
 function backup(){
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   const a=document.createElement('a');a.download='bluediary-'+today()+'.json';a.href=url;a.click();
@@ -361,7 +355,7 @@ function validate(d){
   const note=r=>date(r.day)&&str(r.text)&&str(r.time)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time);
   const image=x=>!x||str(x)&&(x==='morning.webp'||/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(x));
   const index=(x,arr)=>Number.isInteger(x)&&x>=0&&x<arr.length;
-  return d.version===1&&str(d.name)&&unique(d.channels)&&d.channels.some(c=>c.id==='life')&&
+  return d.version===1&&validPreferences(d.preferences)&&str(d.name)&&unique(d.channels)&&d.channels.some(c=>c.id==='life')&&
     d.channels.every(c=>str(c.name)&&index(c.color,colors)&&index(c.mark,marks))&&
     (d.notes===undefined||(d.notes&&typeof d.notes==='object'&&!Array.isArray(d.notes)&&
       Object.entries(d.notes).every(([key,text])=>/^(week|month):/.test(key)&&date(key.split(':').slice(1).join(':'))&&str(text))))&&
@@ -374,7 +368,7 @@ $('#restore').onchange=async event=>{
   try{
     const restored=JSON.parse(await file.text());
     if(!validate(restored))throw new Error();
-    ask('백업 복원',`현재 데이터를 백업의 기록 ${restored.entries.length}개와 할 일 ${restored.tasks.length}개로 교체합니다. 기존 데이터가 필요하면 먼저 백업해 주세요.`,()=>data=restored,()=>{channel='life';go(today());},'교체하고 복원');
+    ask('백업 복원',`현재 데이터를 백업의 기록 ${restored.entries.length}개와 할 일 ${restored.tasks.length}개로 교체합니다. 기존 데이터가 필요하면 먼저 백업해 주세요.`,()=>data=restored,()=>{channel='life';navigate(prefs().home,today());},'교체하고 복원');
   }catch{notify('올바른 블루다이어리 백업 파일을 선택해 주세요.');}
 };
 $('#photo').onchange=async event=>{
@@ -402,8 +396,7 @@ function dispatch(action,id,anchor){
   switch(action){
     case 'close':return closeModal();
     case 'menu':return $('#app').classList.toggle(innerWidth<=760?'opened':'collapsed');
-    case 'panel':return $('#app').classList.toggle('fold');
-    case 'nav':return id==='day'?go(today()):navigate(id);
+    case 'nav':return id==='day'?navigate(prefs().home,today()):navigate(id);
     case 'calendar':return openCalendar();
     case 'month-prev':case 'month-next': {
       const d=fromKey(month+'-01');
@@ -419,7 +412,7 @@ function dispatch(action,id,anchor){
     case 'current':return planning()?navigate(view,today()):go(today());
     case 'day':return view==='review'||planning()?navigate(view,id):go(id);
     case 'period':period=id;topbar();stream();return syncWeather();
-    case 'today':return go(today());
+    case 'today':return navigate(prefs().home,today());
     case 'prev':case 'next':return shiftPeriod(action==='next'?1:-1);
     case 'weather':return popup(anchor,weatherMenu());
     case 'retry-weather':weatherCache.delete(day);return syncWeather();
@@ -487,7 +480,7 @@ document.addEventListener('keydown',event=>{
   }
   if(modal.open)return;
   if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();search();}
-  if(event.target.id==='write'&&event.key==='Enter'&&!event.shiftKey&&(innerWidth>760||event.ctrlKey||event.metaKey)){
+  if(event.target.id==='write'&&event.key==='Enter'&&!event.shiftKey&&((innerWidth>760&&prefs().enter)||event.ctrlKey||event.metaKey)){
     event.preventDefault();post();
   }
 });
@@ -498,6 +491,7 @@ async function init(){
   database=await openStore();
   const record=await readStore();
   data=record?.data||seed();revision=record?.revision||0;
+  view=prefs().home;
   if(!record)await change(()=>{});
   render();
 }

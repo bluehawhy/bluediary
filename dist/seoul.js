@@ -9,9 +9,9 @@ const today = () => seoulClock.format(new Date()).slice(0,10);
 const stamp = () => seoulClock.format(new Date()).slice(-5);
 const weather = ['맑음','구름 조금','흐림','비','눈','바람','안개','소나기','뇌우','구름 많음'];
 const skies = ['☀️','🌤️','☁️','🌧️','❄️','🌬️','🌫️','🌦️','⛈️','🌥️'];
-const attribution = '<a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">서울 날씨 · Open-Meteo</a>';
-const weatherCache = new Map();
-const pendingWeather = new Map();
+const attribution = () => prefs().weather?`<a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">${esc(prefs().place.name)} 날씨 · Open-Meteo</a>`:'';
+let weatherCache = new Map();
+let pendingWeather = new Map();
 
 function skyIndex(code){
   if(code===0)return 0;
@@ -36,28 +36,32 @@ function weatherSlot(key){
 function weatherMenu(){
   const record=weatherCache.get(day);
   const auto=manualSky(day)==null;
-  return `<div class="sky-options"><strong>서울 날씨</strong>
-    ${option('set-weather',auto?'서울 자동 적용 중':'서울 자동으로 변경','clear','sun')}
+  const place=prefs().place.name;
+  return `<div class="sky-options"><strong>${esc(place)} 날씨</strong>
+    ${option('set-weather',prefs().weather?place+(auto?' 자동 적용 중':' 자동으로 변경'):'직접 선택 해제','clear','sun')}
     ${record?.error?option('retry-weather','다시 불러오기'):''}
     <small>직접 선택</small>${weather.map((name,i)=>option('set-weather',skies[i]+' '+name,i)).join('')}
-    ${attribution}</div>`;
+    ${option('settings','날씨 위치 설정','','settings')}${attribution()}</div>`;
 }
 function paintWeather(){
-  const now=today();
+  const now=today(), place=prefs().place.name;
   for(const el of document.querySelectorAll('[data-seoul]')){
     const key=el.dataset.seoul, full=el.closest('[data-action=weather]');
     const manual=manualSky(key), record=weatherCache.get(key);
     const sky=manual??record?.index;
     const temp=manual==null&&Number.isFinite(record?.temp)?' '+Math.round(record.temp)+'°C':'';
     const range=key>move(now,15)||key<'1940-01-01';
-    const source=key>now?'서울 예보':key===now?'서울 현재':'서울 일별';
+    const source=place+(key>now?' 예보':key===now?' 현재':' 일별');
     let label;
     if(sky!=null){
       label=(manual!=null?'직접 선택':source)+' · '+weather[sky]+temp;
-      el.textContent=skies[sky]+(full?' '+(manual!=null?'직접':key>now?'서울 예보':'서울')+' · '+weather[sky]+temp:'');
+      el.textContent=skies[sky]+(full?' '+(manual!=null?'직접':key>now?source:place)+' · '+weather[sky]+temp:'');
+    }else if(!prefs().weather){
+      label='날씨 직접 선택';
+      el.textContent=full?'날씨':'';
     }else{
-      label=range?'서울 날씨 제공 범위 밖':record?.error?'서울 날씨 조회 실패':record?'서울 날씨 자료 없음':'서울 날씨 조회 중';
-      el.textContent=full?(range||record&&!record.error?'서울 · 자료 없음':record?.error?'서울 · 다시 시도':'서울 · 조회 중'):'';
+      label=place+' 날씨 '+(range?'제공 범위 밖':record?.error?'조회 실패':record?'자료 없음':'조회 중');
+      el.textContent=full?place+' · '+(range||record&&!record.error?'자료 없음':record?.error?'다시 시도':'조회 중'):'';
     }
     el.title=label;
     if(full)full.setAttribute('aria-label',label+' · 날씨 설정');
@@ -72,6 +76,8 @@ function paintWeather(){
 // Cache API data separately from private entries and manual choices. Query a
 // rolling window at once. Older views request only the relevant calendar month.
 function requestWeather(archiveMonth,now){
+  // An older response can only update the cache for its own location.
+  const cache=weatherCache, requests=pendingWeather;
   const cacheKey=archiveMonth||now;
   if(pendingWeather.has(cacheKey))return pendingWeather.get(cacheKey);
   const archive=!!archiveMonth;
@@ -79,7 +85,7 @@ function requestWeather(archiveMonth,now){
   const end=archive?bounds(start,'month').end:move(now,15);
   const url=new URL(archive?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast');
   url.search=new URLSearchParams({
-    latitude:'37.5665',longitude:'126.9780',timezone:'Asia/Seoul',daily:'weather_code',
+    latitude:prefs().place.lat,longitude:prefs().place.lon,timezone:'Asia/Seoul',daily:'weather_code',
     ...(archive?{start_date:start,end_date:end}:{current:'temperature_2m,weather_code',past_days:'60',forecast_days:'16'})
   });
   const controller=new AbortController();
@@ -94,25 +100,33 @@ function requestWeather(archiveMonth,now){
       for(let key=start;key<=end;key=move(key,1)){
         if(archive&&key>=move(now,-60))break;
         const live=key===now&&current?.time?.slice(0,10)===now;
-        weatherCache.set(key,{index:key===now?(live?skyIndex(current.weather_code):null):byDay.get(key),
+        cache.set(key,{index:key===now?(live?skyIndex(current.weather_code):null):byDay.get(key),
           temp:live?current.temperature_2m:null,expires});
       }
     })
     .catch(()=>{
       for(let key=start;key<=end;key=move(key,1)){
         if(archive&&key>=move(now,-60))break;
-        weatherCache.set(key,{error:true,expires:Date.now()+60000});
+        cache.set(key,{error:true,expires:Date.now()+60000});
       }
     }).finally(()=>{
-      clearTimeout(timeout);pendingWeather.delete(cacheKey);paintWeather();
+      clearTimeout(timeout);requests.delete(cacheKey);if(cache===weatherCache)paintWeather();
     });
   pendingWeather.set(cacheKey,promise);
   return promise;
 }
-let lastSeoulDate=today();
+let activeForecast='';
 function syncWeather(){
   const now=today();
-  if(now!==lastSeoulDate){weatherCache.clear();lastSeoulDate=now;}
+  if(!data)return;
+  const {place,weather:enabled}=prefs();
+  const scope=[now,place.lat,place.lon,enabled].join('/');
+  if(scope!==activeForecast){
+    activeForecast=scope;
+    weatherCache=new Map();
+    pendingWeather=new Map();
+  }
+  if(!enabled)return paintWeather();
   const batches=new Set();
   for(const el of document.querySelectorAll('[data-seoul]')){
     const key=el.dataset.seoul;
