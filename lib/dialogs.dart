@@ -171,7 +171,8 @@ extension ActionsUI on _HomeState {
       Widget linkRow(IconData symbol,String text,VoidCallback action,{String? detail})=>
         surface(Padding(padding:const EdgeInsets.symmetric(vertical:13),child:Row(children:[
           Icon(symbol,color:blue,size:21),gap(9),Expanded(child:Text(text,style:font(14))),
-          if(detail!=null)Flexible(child:Text(detail,overflow:TextOverflow.ellipsis,style:font(14,muted))),
+          if(detail!=null)Expanded(child:Text(detail,textAlign:TextAlign.end,
+            maxLines:1,overflow:TextOverflow.ellipsis,style:font(14,muted))),
           gap(4),const Icon(Icons.chevron_right_rounded,color:muted,size:20)
         ])),action);
       final compact=MediaQuery.sizeOf(inner).height-MediaQuery.viewInsetsOf(inner).bottom<460;
@@ -201,7 +202,9 @@ extension ActionsUI on _HomeState {
         gap(5),const Divider(),heading('내 다이어리',Icons.auto_stories_outlined),
         gap(6),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,
           style:font(15,ink,FontWeight.w500),
-          decoration:const InputDecoration(labelText:'다이어리 이름',filled:true,fillColor:tint)),
+          decoration:InputDecoration(labelText:'다이어리 이름',filled:true,fillColor:tint,
+            enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),
+              borderSide:const BorderSide(color:_edge)))),
         gap(6),label('처음 열 화면'),segments<String>(views,p['home'],(v)=>set(()=>p['home']=v)),
         gap(16),label('한 주의 시작'),
         segments<int>(const {0:'일요일',1:'월요일'},p['firstDay'],(v)=>set(()=>p['firstDay']=v)),
