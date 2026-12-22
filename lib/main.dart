@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,7 +28,8 @@ const marks=[8,9,10,11,12,13,15];
 const nav={'day':(1,'다이어리'),'all':(4,'전체 기록'),'saved':(5,'북마크'),'todos':(6,'할 일'),'review':(7,'돌아보기')};
 Widget gap(double n)=>SizedBox(width:n,height:n);
 TextStyle font(double size,[Color color=ink,FontWeight weight=FontWeight.w600])=>
-  TextStyle(fontSize:size,color:color,fontWeight:weight,letterSpacing:-.25);
+  TextStyle(fontFamily:uiFamily,fontSize:size,color:color,fontWeight:weight,
+    letterSpacing:size>=18?-.42:-.12);
 BoxDecoration box(Color fill,[double r=12,Color? border])=>BoxDecoration(
   color:fill,borderRadius:BorderRadius.circular(r),border:border==null?null:Border.all(color:border));
 Widget icon(IconData i,String tip,VoidCallback fn,[Color color=muted])=>IconButton(
@@ -44,6 +46,12 @@ Widget surface(Widget child,VoidCallback fn,{Color bg=Colors.white,double radius
   child:InkWell(onTap:fn,child:child));
 
 void main(){
+  LicenseRegistry.addLicense(() async* {
+    for(final family in ['Pretendard','GowunDodum']){
+      final license=await rootBundle.loadString('fonts/OFL-$family.txt');
+      yield LicenseEntryWithLineBreaks([family],license);
+    }
+  });
   runApp(MaterialApp(title:'블루다이어리',debugShowCheckedModeBanner:false,locale:const Locale('ko'),
     localizationsDelegates:GlobalMaterialLocalizations.delegates,supportedLocales:const [Locale('ko')],
     theme:diaryTheme(),

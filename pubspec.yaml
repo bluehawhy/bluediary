@@ -17,7 +17,16 @@ dependencies:
   path_provider: ^2.1.5
 flutter:
   uses-material-design: true
+  fonts:
+    - family: BlueDiarySans
+      fonts:
+        - asset: fonts/BlueDiarySans.ttf
+    - family: BlueDiaryText
+      fonts:
+        - asset: fonts/BlueDiaryText.ttf
   assets:
+    - fonts/OFL-Pretendard.txt
+    - fonts/OFL-GowunDodum.txt
     - dist/palm-diary.webp
     - dist/sea.webp
     - dist/seasons.webp

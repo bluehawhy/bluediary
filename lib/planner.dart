@@ -112,7 +112,8 @@ extension Planner on _HomeState {
                   sticker(marks[ch!['mark']],narrow?18:21),if(!narrow&&entries.length>1)...[
                     const Spacer(),Text('+${entries.length-1}',style:font(11,tone))]
                 ]),
-                if(!narrow)Expanded(child:Text(entry['text'],maxLines:2,overflow:TextOverflow.ellipsis,style:font(12))),
+                if(!narrow)Expanded(child:Text(entry['text'],maxLines:2,overflow:TextOverflow.ellipsis,
+                  style:journalText(size:13,height:1.35))),
                 if(narrow&&entries.length>1)Center(child:Text('+${entries.length-1}',style:font(10,tone)))
               ]
             ]else if(inMonth&&db.jobs(d).isNotEmpty)Center(child:sticker(6,18))
@@ -136,7 +137,7 @@ extension Planner on _HomeState {
         if(prefs['photos']&&photos.isNotEmpty)...[SizedBox(width:62,height:52,child:picture(photos.first)),gap(12)],
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(items.isEmpty?'기록 남기기':hasPhoto(items.first)&&items.first['text']==''?'사진 한 장':items.first['text'],
-            style:font(14,items.isEmpty?muted:ink),maxLines:2,overflow:TextOverflow.ellipsis),
+            style:items.isEmpty?font(14,muted):journalText(size:16,height:1.45),maxLines:2,overflow:TextOverflow.ellipsis),
           gap(4),Text('기록 ${items.length}개   ·   할 일 ${tasks.where((t)=>t['done']).length}/${tasks.length}',style:font(12,muted))
         ])),const Icon(Icons.chevron_right,color:muted,size:17)
       ])),()=>go('day',d),bg:d==today()?tint:Colors.white));
@@ -149,12 +150,12 @@ extension Planner on _HomeState {
         TextButton.icon(icon:sticker(view=='week'?2:3,23),label:Text('${views[view]} 메모 ${note.isEmpty?'쓰기':'수정'}',style:font(14)),
           onPressed:()async{
             if(widget.preview)return;
-            final value=await prompt('${views[view]} 메모',initial:note,allowEmpty:true);
+            final value=await prompt('${views[view]} 메모',journal:true,initial:note,allowEmpty:true);
             if(value!=null)change((){if(value.isEmpty){db.notes.remove(key);}else{db.notes[key]=value;}});
           }),
         const Spacer(),TextButton.icon(onPressed:()=>go('day'),icon:const Icon(Icons.edit_outlined,size:17),label:Text('${day.day}일 글쓰기'))
       ]),gap(8),
-      if(note.isNotEmpty)...[Container(decoration:box(const Color(0xfffff9e9)),padding:const EdgeInsets.all(15),child:Text(note)),gap(12)],
+      if(note.isNotEmpty)...[Container(decoration:box(const Color(0xfffff9e9)),padding:const EdgeInsets.all(15),child:Text(note,style:journalText())),gap(12)],
       if(view=='month')calendar(day,(d)=>go('day',d))
       else for(int i=0;i<7;i++)weekRow(start.plus(i))
     ]);

@@ -2,7 +2,7 @@ part of 'main.dart';
 
 extension ActionsUI on _HomeState {
   Future<String?> prompt(String label,{String initial='',bool allowEmpty=false,Widget? extra,
-      bool short=false,String hint='내용을 입력해 주세요'})async{
+      bool short=false,bool journal=false,String hint='내용을 입력해 주세요'})async{
     var value=initial;
     return showDialog<String>(context:context,builder:(ctx){
       void save(){
@@ -12,6 +12,7 @@ extension ActionsUI on _HomeState {
         content:SizedBox(width:410,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(extra!=null)...[extra,gap(13)],
           TextFormField(initialValue:initial,autofocus:true,onChanged:(s)=>value=s,
+            style:journal?journalText():null,
             onFieldSubmitted:short?(_)=>save():null,minLines:short?1:3,maxLines:short?1:10,
             decoration:InputDecoration(hintText:hint))
         ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),

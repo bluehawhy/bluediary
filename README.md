@@ -41,6 +41,12 @@
 
 [Open-Meteo](https://open-meteo.com/)의 예보 및 과거 날씨 데이터([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))를 한국어와 아이콘으로 변환해 표시합니다. 브라우저가 선택한 지역 좌표와 조회 기간을 사용해 외부 API를 호출합니다. 지역 검색 시 입력한 지명을 Open-Meteo에 전송하며 [GeoNames](https://www.geonames.org/) 기반 결과를 표시합니다. 기기 위치 권한은 필요 없으며 일기 내용과 사진을 전송하지 않습니다. 백업에는 위치 설정과 직접 지정한 날씨가 포함됩니다. 외부 연결이 없거나 자료 제공 범위를 벗어난 날짜는 자동 날씨가 표시되지 않습니다.
 
+## 글꼴
+
+메뉴와 날짜는 [Pretendard Variable](https://github.com/orioncactus/pretendard) 기반의 Blue Diary Sans를 사용합니다. 일기, 댓글, 주간·월간 메모는 [고운돋움](https://github.com/yangheeryu/Gowun-Dodum) 기반의 Blue Diary Text로 표시합니다.
+
+두 글꼴은 자주 쓰는 한글, 앱 문구, 라틴 문자와 기호를 추려 만든 서브셋입니다. 포함하지 않은 글자는 Flutter의 대체 글꼴을 사용합니다. 글꼴별 저작권 및 SIL OFL 1.1 전문은 `fonts/OFL-Pretendard.txt`와 `fonts/OFL-GowunDodum.txt`에 있으며 앱에도 함께 배포합니다.
+
 ## 야자수 다이어리 아이콘
 
 - 웹 탭과 이메일 인증 페이지는 PNG 파비콘을 사용합니다. 홈 화면용 아이콘은 `web/manifest.json`과 `web/index.html`에 연결되어 있습니다.

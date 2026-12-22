@@ -1,5 +1,10 @@
 part of 'main.dart';
 
+const uiFamily='BlueDiarySans';
+TextStyle journalText({double size=17,double height=1.65})=>TextStyle(
+  fontFamily:'BlueDiaryText',fontFamilyFallback:const [uiFamily],
+  fontSize:size,fontWeight:FontWeight.w400,color:ink,height:height,letterSpacing:0);
+
 const danger=Color(0xffcd4256);
 const _edge=Color(0xffcfdded);
 const _buttonShape=RoundedRectangleBorder(borderRadius:BorderRadius.all(Radius.circular(12)));
@@ -10,7 +15,7 @@ ThemeData diaryTheme(){
     surfaceContainerLowest:Colors.white,surfaceContainerLow:tint,surfaceContainer:Colors.white,
     surfaceContainerHigh:tint,surfaceContainerHighest:active,outline:_edge,outlineVariant:line,
     secondaryContainer:active,onSecondaryContainer:blue,onPrimary:Colors.white,error:danger);
-  return ThemeData(useMaterial3:true,colorScheme:scheme,scaffoldBackgroundColor:Colors.white,
+  return ThemeData(useMaterial3:true,fontFamily:uiFamily,colorScheme:scheme,scaffoldBackgroundColor:Colors.white,
     dividerColor:line,tooltipTheme:const TooltipThemeData(waitDuration:Duration(milliseconds:450)),
     dividerTheme:const DividerThemeData(color:line,thickness:1,space:1),
     dialogTheme:DialogThemeData(backgroundColor:Colors.white,surfaceTintColor:Colors.transparent,

@@ -56,7 +56,7 @@ extension Timeline on _HomeState {
                 recordAction('삭제',Icons.delete_outline_rounded,destructive:true)
               ])
           ]),
-          if(text.isNotEmpty)SelectableText(text,style:font(15.5,ink,FontWeight.w400).copyWith(height:1.62)),
+          if(text.isNotEmpty)SelectableText(text,style:journalText()),
           if(hasPhoto(e))...[gap(11),Align(alignment:Alignment.centerLeft,child:ConstrainedBox(
             constraints:const BoxConstraints(maxWidth:560,maxHeight:225),child:GestureDetector(
               onTap:()=>zoom(e),child:AspectRatio(aspectRatio:2.5,child:picture(e)))))],
@@ -76,16 +76,16 @@ extension Timeline on _HomeState {
     if(widget.preview)return;
     switch(action){
       case '댓글':
-        final value=await prompt('댓글',extra:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(e['text'],style:font(15)),gap(12),for(final r in e['replies'])...[
-            Text("${r['day']}  ${r['time']}",style:font(12,muted)),Text(r['text']),gap(12)]
+        final value=await prompt('댓글',journal:true,extra:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(e['text'],style:journalText()),gap(12),for(final r in e['replies'])...[
+            Text("${r['day']}  ${r['time']}",style:font(12,muted)),Text(r['text'],style:journalText(size:16)),gap(12)]
         ]));
         if(value!=null)change((){
           e['example']=false;e['replies'].add(<String,dynamic>{'day':today().key,'time':stamp(),'text':value});
         });
       case '수정':
         String selected=e['ch'];
-        final value=await prompt('기록 수정',initial:e['text'],allowEmpty:hasPhoto(e),
+        final value=await prompt('기록 수정',journal:true,initial:e['text'],allowEmpty:hasPhoto(e),
           extra:DropdownButtonFormField<String>(value:selected,isExpanded:true,
             items:[for(final c in db.channels)DropdownMenuItem<String>(value:c['id'],child:Text(c['name']))],
             onChanged:(v)=>selected=v!));
@@ -212,6 +212,7 @@ extension Timeline on _HomeState {
             }
             return KeyEventResult.ignored;
           },child:TextField(controller:draft,focusNode:focus,minLines:1,maxLines:4,
+            style:journalText(height:1.45),
             decoration:InputDecoration(border:InputBorder.none,contentPadding:const EdgeInsets.all(7),
               hintStyle:font(14,muted,FontWeight.w400),hintText:widget.preview?'글과 사진을 남기는 곳이에요':day==today()?'오늘의 이야기를 남겨보세요':'${day.month}월 ${day.day}일에 기록하기'))))
         ]),
