@@ -23,6 +23,12 @@ extension Timeline on _HomeState {
 
   Future<bool> toggleBookmark(Json e)=>change(()=>e['saved']=e['saved']!=true);
 
+  PopupMenuItem<String> recordAction(String label,IconData symbol,{bool destructive=false})=>
+    PopupMenuItem<String>(value:label,height:46,child:Row(children:[
+      Icon(symbol,size:19,color:destructive?danger:blue),gap(12),
+      Flexible(child:Text(label,style:font(14,destructive?danger:ink)))
+    ]));
+
   Widget entry(Json e){
     final ch=db.channel(e['ch']);
     final saved=e['saved']==true;
@@ -40,8 +46,14 @@ extension Timeline on _HomeState {
             tourTarget(e['id']=='tour-entry'?'bookmark':'',
               icon(saved?Icons.bookmark_rounded:Icons.bookmark_border_rounded,'북마크',()=>toggleBookmark(e),saved?blue:muted)),
             PopupMenuButton<String>(tooltip:'기록 메뉴',icon:const Icon(Icons.more_horiz,color:muted),
+              position:PopupMenuPosition.under,constraints:const BoxConstraints(minWidth:172,maxWidth:228),
               onSelected:(action)=>entryAction(action,e),itemBuilder:(_)=>[
-                for(final s in ['댓글','할 일에 추가','복사','수정','삭제'])PopupMenuItem(value:s,child:Text(s))
+                recordAction('댓글',Icons.chat_bubble_outline_rounded),
+                recordAction('할 일에 추가',Icons.add_task_rounded),
+                recordAction('복사',Icons.content_copy_rounded),
+                recordAction('수정',Icons.edit_outlined),
+                const PopupMenuDivider(height:9),
+                recordAction('삭제',Icons.delete_outline_rounded,destructive:true)
               ])
           ]),
           if(text.isNotEmpty)SelectableText(text,style:font(15.5,ink,FontWeight.w400).copyWith(height:1.62)),
@@ -81,7 +93,7 @@ extension Timeline on _HomeState {
       case '할 일에 추가':newTask(initial:e['text'],date:e['day']);
       case '복사':
         await Clipboard.setData(ClipboardData(text:"${e['day']} · ${db.channel(e['ch'])['name']}\n${e['text']}"));
-        toast('기록을 복사했어요.');
+        toast('기록을 복사했어요.',success:true);
       case '삭제':
         if(await confirm('기록 삭제','사진과 댓글을 포함한 이 기록을 삭제할까요?'))change(()=>db.entries.remove(e));
     }
@@ -121,8 +133,9 @@ extension Timeline on _HomeState {
       }
       final faces=[for(var d=start;!d.isAfter(end);d=d.plus(1))mood(d)].join();
       return ListView(padding:padding,children:[
-        tourStatic(cover()),gap(12),Wrap(spacing:7,children:[for(final v in views.entries)ChoiceChip(label:Text(v.value),
-          selected:reviewMode==v.key,onSelected:(_){update(()=>reviewMode=v.key);sync();})]),
+        tourStatic(cover()),gap(12),Align(alignment:Alignment.centerLeft,child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:390),
+          child:segments(views,reviewMode,(value){update(()=>reviewMode=value);sync();}))),
         gap(16),Text('완료한 일 ${tasks.where((t)=>t['done']).length}/${tasks.length}   ·   북마크 ${list.where((e)=>e['saved']==true).length}개',style:font(15)),
         if(faces.isNotEmpty)Text(faces,style:font(22)),gap(20),Text('채널별 하이라이트',style:font(18)),
         if(picks.isEmpty)empty(),for(final e in picks)...[dateLink(e),tourStatic(entry(e))]
@@ -150,6 +163,7 @@ extension Timeline on _HomeState {
 
   Future<void> send()async{
     final text=draft.text.trim(),photo=attachment;
+    final recordedDay=day;
     if(writing||(text.isEmpty&&photo.isEmpty))return;
     final entry=<String,dynamic>{'id':uid(),'day':day.key,'ch':channel,'time':stamp(),'text':text,'photo':photo,'replies':<Json>[]};
     if(widget.preview)entry.addAll({'id':'tour-entry','time':'07:00'});
@@ -158,7 +172,7 @@ extension Timeline on _HomeState {
       if(attachment==photo)update(()=>attachment='');
       if(widget.preview)return;
       focus.requestFocus();
-      toast('${entry['day']}에 기록했어요.');
+      toast('${recordedDay.month}월 ${recordedDay.day}일에 기록했어요.',success:true);
     }
   }
   Future<void> attach()async{

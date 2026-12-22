@@ -45,7 +45,7 @@ extension ActionsUI on _HomeState {
     if(widget.preview)return;
     final target=date??day.key;
     final text=await prompt('할 일 추가',short:true,initial:initial,extra:Text(target),hint:'할 일을 입력해 주세요');
-    if(text!=null && await change(()=>db.tasks.add({'id':uid(),'text':text,'day':target,'done':false})))toast('할 일을 추가했어요.');
+    if(text!=null && await change(()=>db.tasks.add({'id':uid(),'text':text,'day':target,'done':false})))toast('할 일을 추가했어요.',success:true);
   }
   Future<bool> toggleTask(Json t)=>change(()=>t['done']=!t['done']);
 
@@ -144,7 +144,7 @@ extension ActionsUI on _HomeState {
         channel='life';
         sync(reset:true);
         go(prefs['home'],today());
-        toast('백업을 복원했어요.');
+        toast('백업을 복원했어요.',success:true);
       }
     }catch(_){toast('블루다이어리 JSON 백업 파일을 확인해 주세요.');}
   }
@@ -162,53 +162,87 @@ extension ActionsUI on _HomeState {
     final p=Json.from(prefs);
     String name=db.data['name'];
     final action=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(inner,set){
-      Widget head(String s)=>Padding(padding:const EdgeInsets.only(top:14,bottom:6),child:Text(s,style:font(14,blue)));
-      Widget options(String key,Map<dynamic,String> values)=>Wrap(spacing:7,children:[
-        for(final e in values.entries)ChoiceChip(label:Text(e.value),selected:p[key]==e.key,
-          selectedColor:active,onSelected:(_)=>set(()=>p[key]=e.key))
+      Widget heading(String title,IconData symbol)=>Padding(
+        padding:const EdgeInsets.only(top:19,bottom:10),
+        child:Row(children:[Icon(symbol,color:blue,size:20),gap(8),Expanded(child:Text(title,style:font(16,ink,FontWeight.w700)))]));
+      Widget label(String text)=>Padding(padding:const EdgeInsets.only(bottom:8),child:Text(text,style:font(14)));
+      Widget toggle(String key,String text)=>SwitchListTile(contentPadding:EdgeInsets.zero,
+        title:Text(text,style:font(14)),value:p[key],onChanged:(value)=>set(()=>p[key]=value));
+      Widget linkRow(IconData symbol,String text,VoidCallback action,{String? detail})=>
+        surface(Padding(padding:const EdgeInsets.symmetric(vertical:13),child:Row(children:[
+          Icon(symbol,color:blue,size:21),gap(9),Expanded(child:Text(text,style:font(14))),
+          if(detail!=null)Flexible(child:Text(detail,overflow:TextOverflow.ellipsis,style:font(14,muted))),
+          gap(4),const Icon(Icons.chevron_right_rounded,color:muted,size:20)
+        ])),action);
+      final compact=MediaQuery.sizeOf(inner).height-MediaQuery.viewInsetsOf(inner).bottom<460;
+      final inset=MediaQuery.sizeOf(inner).width<380?14.0:20.0;
+      final body=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Container(decoration:box(tint,16,line),padding:const EdgeInsets.all(15),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Icon(db.token!=null?Icons.cloud_done_outlined:Icons.cloud_outlined,color:blue,size:22),
+              gap(8),Expanded(child:Text('백업 및 동기화',style:font(16,ink,FontWeight.w700)))
+            ]),
+            gap(10),if(db.email!=null)...[Text(db.email!,style:font(14)),gap(3)],
+            Text(cloudLabel,style:font(13,muted,FontWeight.w500).copyWith(height:1.45)),gap(9),
+            Wrap(spacing:8,children:[
+              if(db.token==null)FilledButton.icon(onPressed:()=>Navigator.pop(ctx,'link'),
+                icon:const Icon(Icons.mail_outline_rounded,size:17),
+                label:Text(db.email==null?'이메일 등록':'이메일 다시 인증'))
+              else ...[
+                FilledButton.tonalIcon(onPressed:()=>Navigator.pop(ctx,'sync'),
+                  icon:const Icon(Icons.sync_rounded,size:18),label:const Text('지금 동기화')),
+                TextButton(style:TextButton.styleFrom(foregroundColor:muted),
+                  onPressed:()=>Navigator.pop(ctx,'logout'),child:const Text('연결 해제'))
+              ]
+            ])
+          ])),
+        gap(4),linkRow(Icons.help_outline_rounded,'기능 둘러보기',()=>Navigator.pop(ctx,'tour')),
+        gap(5),const Divider(),heading('내 다이어리',Icons.auto_stories_outlined),
+        gap(6),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,
+          style:font(15,ink,FontWeight.w500),
+          decoration:const InputDecoration(labelText:'다이어리 이름',filled:true,fillColor:tint)),
+        gap(6),label('처음 열 화면'),segments<String>(views,p['home'],(v)=>set(()=>p['home']=v)),
+        gap(16),label('한 주의 시작'),
+        segments<int>(const {0:'일요일',1:'월요일'},p['firstDay'],(v)=>set(()=>p['firstDay']=v)),
+        gap(20),const Divider(),heading('날씨',Icons.wb_sunny_outlined),
+        linkRow(Icons.location_on_outlined,'날씨 위치',()async{
+          final city=await chooseCity();
+          if(city!=null&&inner.mounted)set(()=>p['place']=city);
+        },detail:p['place']['name']),
+        toggle('weather','날씨 자동 조회'),
+        Text('선택한 지역의 날씨를 Open-Meteo에서 조회해요.',style:font(13,muted,FontWeight.w500)),
+        gap(20),const Divider(),heading('화면과 입력',Icons.tune_rounded),
+        toggle('photos','주간·월간 사진 미리보기'),toggle('enter','PC에서 Enter로 기록하기'),
+        toggle('panel','PC 오른쪽 정보 패널'),toggle('mini','정보 패널에 작은 달력 표시'),
+        gap(12),const Divider(),heading('보관과 백업',Icons.folder_open_rounded),
+        Text('JSON 백업에는 일기와 사진이 포함돼요. 개인 공간에 보관해 주세요.',
+          style:font(13,muted,FontWeight.w500).copyWith(height:1.5)),
+        gap(10),Wrap(spacing:8,children:[
+          OutlinedButton(onPressed:exportData,child:const Text('JSON 백업')),
+          OutlinedButton(onPressed:()=>Navigator.pop(ctx,'restore'),child:const Text('백업 복원')),
+          if(db.entries.any((e)=>e['example']==true)||db.tasks.any((t)=>t['example']==true))
+            TextButton(onPressed:()=>Navigator.pop(ctx,'samples'),child:const Text('예시 지우기',style:TextStyle(color:danger)))
+        ])
       ]);
-      Widget toggle(String key,String label)=>SwitchListTile(contentPadding:EdgeInsets.zero,dense:true,
-        title:Text(label,style:font(14)),value:p[key],onChanged:(value)=>set(()=>p[key]=value));
-      return AlertDialog(insetPadding:const EdgeInsets.symmetric(vertical:22,horizontal:14),
-        title:Row(children:[sticker(1,30),gap(9),Text('다이어리 설정',style:font(21)),const Spacer(),
-          icon(Icons.close,'닫기',()=>Navigator.pop(ctx))]),
-        scrollable:true,content:SizedBox(width:455,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Container(decoration:box(tint,15,line),padding:const EdgeInsets.all(14),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Row(children:[Icon(db.token!=null?Icons.cloud_done_outlined:Icons.cloud_outlined,color:blue),
-                gap(8),Text('백업 및 동기화',style:font(16))]),
-              gap(9),if(db.email!=null)Text(db.email!,style:font(14,ink)),
-              Text(cloudLabel,style:font(13,muted)),gap(10),
-              Wrap(spacing:6,children:[
-                if(db.token==null)FilledButton.tonal(onPressed:()=>Navigator.pop(ctx,'link'),
-                  child:Text(db.email==null?'이메일 등록':'이메일 다시 인증'))
-                else ...[FilledButton.tonal(onPressed:()=>Navigator.pop(ctx,'sync'),child:const Text('지금 동기화')),
-                  TextButton(onPressed:()=>Navigator.pop(ctx,'logout'),child:const Text('연결 해제'))]
-              ])
-            ])),
-          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.help_outline_rounded,color:blue),
-            title:Text('기능 둘러보기',style:font(15)),trailing:const Icon(Icons.chevron_right),
-            onTap:()=>Navigator.pop(ctx,'tour')),
-          gap(12),TextFormField(initialValue:name,onChanged:(s)=>name=s,maxLength:30,decoration:const InputDecoration(labelText:'다이어리 이름')),
-          head('처음 열 화면'),options('home',views),head('한 주의 시작'),options('firstDay',{0:'일요일',1:'월요일'}),
-          gap(12),const Divider(),head('날씨'),
-          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.location_on_outlined,color:blue),
-            title:const Text('날씨 위치'),subtitle:Text(p['place']['name']),trailing:const Icon(Icons.chevron_right),
-            onTap:()async{final city=await chooseCity();if(city!=null&&inner.mounted)set(()=>p['place']=city);}),
-          toggle('weather','날씨 자동 조회'),Text('선택한 지역의 날씨를 Open-Meteo에서 조회해요.',style:font(12,muted)),
-          gap(14),const Divider(),head('화면과 입력'),
-          toggle('photos','주간·월간 사진 미리보기'),toggle('enter','PC에서 Enter로 기록하기'),
-          toggle('panel','PC 오른쪽 정보 패널'),toggle('mini','정보 패널에 작은 달력 표시'),
-          const Divider(),head('보관과 백업'),
-          Text('JSON 백업에는 일기와 사진이 포함돼요. 개인 공간에 보관해 주세요.',style:font(13,muted)),
-          gap(8),Wrap(spacing:8,children:[
-            OutlinedButton(onPressed:exportData,child:const Text('JSON 백업')),
-            OutlinedButton(onPressed:()=>Navigator.pop(ctx,'restore'),child:const Text('백업 복원')),
-            if(db.entries.any((e)=>e['example']==true)||db.tasks.any((t)=>t['example']==true))
-              TextButton(onPressed:()=>Navigator.pop(ctx,'samples'),child:const Text('예시 지우기',style:TextStyle(color:Colors.redAccent)))
-          ])
-        ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,'save'),child:const Text('설정 저장'))]);
+      return Dialog(insetPadding:EdgeInsets.symmetric(vertical:compact?6:18,horizontal:14),
+        clipBehavior:Clip.antiAlias,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:490),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            if(!compact)...[
+              Padding(padding:EdgeInsets.fromLTRB(inset,12,10,12),child:Row(children:[
+                Image.asset('dist/palm-diary.webp',width:32,height:32),gap(9),
+                Expanded(child:Text('다이어리 설정',style:font(20,ink,FontWeight.w800))),
+                icon(Icons.close_rounded,'닫기',()=>Navigator.pop(ctx))
+              ])),
+              const Divider()
+            ],
+            Flexible(child:SingleChildScrollView(padding:EdgeInsets.all(inset),child:body)),
+            const Divider(),
+            Padding(padding:EdgeInsets.symmetric(horizontal:inset,vertical:compact?4:12),child:Row(children:[
+              Expanded(flex:2,child:OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소'))),
+              gap(10),Expanded(flex:3,child:FilledButton(onPressed:()=>Navigator.pop(ctx,'save'),child:const Text('설정 저장')))
+            ]))
+          ])));
     }));
     if(action=='tour'){await replayTour();return;}
     if(action=='link'){await connectEmail();return;}
@@ -222,7 +256,7 @@ extension ActionsUI on _HomeState {
       db.data['name']=name.trim().isEmpty?'나의 다이어리':name.trim();
     })){
       sync(reset:true);
-      toast('설정을 저장했어요.');
+      toast('설정을 저장했어요.',success:true);
     }
   }
 }

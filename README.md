@@ -41,6 +41,14 @@
 
 [Open-Meteo](https://open-meteo.com/)의 예보 및 과거 날씨 데이터([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))를 한국어와 아이콘으로 변환해 표시합니다. 브라우저가 선택한 지역 좌표와 조회 기간을 사용해 외부 API를 호출합니다. 지역 검색 시 입력한 지명을 Open-Meteo에 전송하며 [GeoNames](https://www.geonames.org/) 기반 결과를 표시합니다. 기기 위치 권한은 필요 없으며 일기 내용과 사진을 전송하지 않습니다. 백업에는 위치 설정과 직접 지정한 날씨가 포함됩니다. 외부 연결이 없거나 자료 제공 범위를 벗어난 날짜는 자동 날씨가 표시되지 않습니다.
 
+## 야자수 다이어리 아이콘
+
+- 웹 탭과 이메일 인증 페이지는 PNG 파비콘을 사용합니다. 홈 화면용 아이콘은 `web/manifest.json`과 `web/index.html`에 연결되어 있습니다.
+- Android는 `android/app/src/main/res/`의 `@mipmap/ic_launcher`를 사용합니다. Android 8 이상에서는 배경과 전경을 분리한 적응형 아이콘이 적용됩니다.
+- iOS는 `ios/Runner/Assets.xcassets/AppIcon.appiconset/`에 iPhone, iPad, App Store용 이미지를 포함합니다.
+
+현재 Android와 iOS 폴더에는 아이콘 리소스만 있습니다. Flutter 모바일 프로젝트를 생성할 때 기존 리소스를 유지하고 Android의 `android:icon`과 iOS의 `AppIcon` 설정을 확인하세요.
+
 ## Flutter 웹 실행과 배포
 
 Flutter stable SDK를 설치한 뒤 저장소 루트에서 실행합니다.

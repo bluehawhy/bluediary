@@ -11,6 +11,7 @@ import 'diary.dart';
 import 'cloud.dart';
 import 'weather.dart';
 
+part 'style.dart';
 part 'planner.dart';
 part 'timeline.dart';
 part 'dialogs.dart';
@@ -45,12 +46,7 @@ Widget surface(Widget child,VoidCallback fn,{Color bg=Colors.white,double radius
 void main(){
   runApp(MaterialApp(title:'블루다이어리',debugShowCheckedModeBanner:false,locale:const Locale('ko'),
     localizationsDelegates:GlobalMaterialLocalizations.delegates,supportedLocales:const [Locale('ko')],
-    theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:blue,primary:blue,
-      surface:Colors.white),scaffoldBackgroundColor:Colors.white,dividerColor:line,
-      tooltipTheme:const TooltipThemeData(waitDuration:Duration(milliseconds:450)),
-      dividerTheme:const DividerThemeData(color:line,thickness:1,space:1),
-      inputDecorationTheme:InputDecorationTheme(border:OutlineInputBorder(borderRadius:BorderRadius.circular(12)),
-        isDense:true,contentPadding:const EdgeInsets.all(14))),
+    theme:diaryTheme(),
     home:const Home()));
 }
 
@@ -68,7 +64,9 @@ class _HomeState extends State<Home> {
   final focus=FocusNode();
   late Diary db;
   late Forecast forecast;
-  Timer? timer,poll,debounce;
+  Timer? timer,poll,debounce,noticeTimer;
+  String? notice;
+  bool noticeSuccess=false;
   AppLifecycleListener? lifecycle;
   DateTime? lastSeen;
   bool welcome=false,fetching=false;
@@ -97,7 +95,7 @@ class _HomeState extends State<Home> {
   @override
   void initState(){super.initState();load();}
   @override
-  void dispose(){timer?.cancel();poll?.cancel();debounce?.cancel();lifecycle?.dispose();draft.dispose();focus.dispose();super.dispose();}
+  void dispose(){timer?.cancel();poll?.cancel();debounce?.cancel();noticeTimer?.cancel();lifecycle?.dispose();draft.dispose();focus.dispose();super.dispose();}
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> load()async{
     if(widget.preview){
@@ -122,10 +120,28 @@ class _HomeState extends State<Home> {
     await current.refresh(start,end);
     if(current==forecast)update((){});
   }
-  void toast(String s){
+  void toast(String message,{bool success=false}){
     if(!mounted)return;
-    ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(s)));
+    if(welcome||!ready){
+      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(
+        behavior:SnackBarBehavior.floating,backgroundColor:Colors.transparent,elevation:0,
+        padding:EdgeInsets.zero,content:diaryNotice(message,success)));
+      return;
+    }
+    noticeTimer?.cancel();
+    update((){notice=message;noticeSuccess=success;});
+    noticeTimer=Timer(Duration(milliseconds:success?2200:4500),()=>update(()=>notice=null));
   }
+
+  Widget withNotice(Widget content)=>Stack(fit:StackFit.expand,children:[
+    content,
+    IgnorePointer(child:Align(alignment:Alignment.bottomCenter,child:Padding(
+      padding:const EdgeInsets.only(bottom:10),
+      child:AnimatedSwitcher(duration:const Duration(milliseconds:180),
+        child:notice==null?const SizedBox.shrink():KeyedSubtree(key:ValueKey(notice),
+          child:diaryNotice(notice!,noticeSuccess))))))
+  ]);
+
   Future<bool> change(VoidCallback edit,{bool localOnly=false})async{
     if(widget.preview){
       update(edit);
@@ -188,8 +204,8 @@ class _HomeState extends State<Home> {
               constraints:const BoxConstraints(maxWidth:1060),child:Padding(
               padding:EdgeInsets.symmetric(horizontal:small?12:26),
               child:tourResult?resultPane():Column(children:[
-                Expanded(child:KeyedSubtree(key:ValueKey('$view-${day.key}-$query-$mode'),
-                  child:planner?plan():timeline())),
+                Expanded(child:withNotice(KeyedSubtree(key:ValueKey('$view-${day.key}-$query-$mode'),
+                  child:planner?plan():timeline()))),
                 if(view=='day'||view=='all'||isChannel)
                   if(!widget.preview||MediaQuery.sizeOf(context).height>495||tourIndex==0)
                     composer()
